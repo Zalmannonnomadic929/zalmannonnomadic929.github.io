@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Student Registration – Glassy UI</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: url('https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1600&q=80') no-repeat center/cover;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 2rem;
+      width: 340px;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #fff;
+      text-align: center;
+    }
+
+    label {
+      color: #fff;
+      margin-top: 0.5rem;
+      display: block;
+    }
+
+    input,
+    button {
+      width: 100%;
+      padding: 0.5rem;
+      margin-top: 0.4rem;
+      border: none;
+      border-radius: 4px;
+    }
+
+    input {
+      background: rgba(255, 255, 255, 0.8);
+    }
+
+    button {
+      background: #4a90e2;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #aaa;
+    }
+
+    #status {
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      color: #fffa;
+      text-align: center;
+    }
+  </style>
+  <!-- MQTT.js via CDN -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+
+<body>
+  <div class="glass">
+    <h2>Student Details</h2>
+    <form id="studentForm">
+      <label for="name">Name</label>
+      <input type="text" id="name" required />
+      <label for="sid">Student ID</label>
+      <input type="text" id="sid" required />
+      <label for="email">Email</label>
+      <input type="email" id="email" required />
+      <button type="submit" id="submitBtn">Register (store data)</button>
+      <button type="button" id="enrollBtn">Enroll Fingerprint</button>
+    </form>
+    <div id="status"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
