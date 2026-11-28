@@ -4,7 +4,7 @@ A web-based biometric authentication and identity verification system hosted via
 
 ## Live Demo
 
-Visit the live site at: `https://suhasgowdam99-dot.github.io/biometric-system.github.io/`
+Visit the live site at: `https://suhasgowdam99-dot.github.io/biometric-system.github.io/frontend/`
 
 ## Overview
 
