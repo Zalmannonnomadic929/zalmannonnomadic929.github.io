@@ -25,9 +25,9 @@ const char* VERIFY_TOPIC = "biometric/fingerprint/verified";
 
 // -------------------- SUPABASE SETTINGS --------------------
 // Host only – no https:// and no port
-const char* SUPABASE_HOST     = "https://xxjkujrihaguooycpevx.supabase.co/rest/v1/student_fingerprints?select=*&apikey=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTc2MTQ4MCwiZXhwIjoyMTExMzM3NDgwfQ.3m3ohT3f4lvIBxly-tVNy6FLbguI9bJekswwgS6vkoA";
-const char* SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NjE0ODAsImV4cCI6MjExMTMzNzQ4MH0.dgpCWnsAoI4YpxnNp2Hy0kW5MfM6klbRRFOpiAmWU2g";                 // <-- replace
-const char* SUPABASE_SVC_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTc2MTQ4MCwiZXhwIjoyMTExMzM3NDgwfQ.3m3ohT3f4lvIBxly-tVNy6FLbguI9bJekswwgS6vkoA";        // <-- optional for debugging
+const char* SUPABASE_HOST     = "https://xxjkujrihaguooycpevx.supabase.co/rest/v1/student_fingerprints?select=*&apikey=eyJhbGciOiJIUzI1NiIsInR5wZXZ4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTc2MTQ4MCwiZXhwIjoyMTExMzM3NDgwfQ.3m3ohT3f4lvIBxly-tVNy6FLbguI9bJekswwgS6vkoA";
+const char* SUPABASE_ANON_KEY = "ndW9veWNwZXZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NjE0ODAsImV4cCI6MjExMTMzNzQ4MH0.dgpCWnsAoI4YpxnNp2Hy0kW5MfM6klbRRFOpiAmWU2g";                 // <-- replace
+const char* SUPABASE_SVC_KEY  = "Y2Vfcm9sZSIsImlhdCI6MTc5NTc2MTQ4MCwiZXhwIjoyMTExMzM3NDgwfQ.3m3ohT3f4lvIBxly-tVNy6FLbguI9bJekswwgS6vkoA";        // <-- optional for debugging
 
 /* -------------------- FINGERPRINT UART -------------------- */
 constexpr int FP_RX_PIN = 22;          // sensor TX → ESP32 RX
