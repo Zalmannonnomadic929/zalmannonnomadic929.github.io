@@ -7,19 +7,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     :root {
-      --bg: #1e1e2f;
-      --card: #2a2a3d;
-      --accent: #4ecca3;
-      --text: #e0e0e0;
-      --radius: 12px;
-      --anim: 0.4s ease-out;
+      --bg-base: #0b1020;
+      --glass-bg: rgba(255, 255, 255, 0.08);
+      --glass-bg-hover: rgba(255, 255, 255, 0.12);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --glass-highlight: rgba(255, 255, 255, 0.32);
+      --text: #f4f7fb;
+      --muted: rgba(244, 247, 251, 0.68);
+      --radius: 22px;
+      --anim: 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI', Tahoma, sans-serif;
-      background: var(--bg);
+      padding: 2rem 1rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(120, 160, 255, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(185, 140, 255, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 50% 88%, rgba(100, 200, 235, 0.18) 0%, transparent 50%);
+      background-attachment: fixed;
       color: var(--text);
       display: flex;
       justify-content: center;
@@ -29,69 +41,156 @@
 
     .container {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1.5rem;
-      width: 90%;
-      max-width: 1200px;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.35rem;
+      width: 100%;
+      max-width: 1120px;
       animation: fadeIn var(--anim);
     }
 
     .card {
-      background: var(--card);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border);
       border-radius: var(--radius);
-      padding: 1.5rem;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-      transition: transform var(--anim), box-shadow var(--anim);
+      padding: 1.6rem;
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 20px 45px rgba(0, 0, 0, 0.38);
+      transition: transform var(--anim), box-shadow var(--anim), background var(--anim);
       animation: slideUp var(--anim) forwards;
     }
 
     .card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      transform: translateY(-3px);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.4),
+        0 26px 55px rgba(0, 0, 0, 0.45);
+    }
+
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 1rem 1.5rem;
+    }
+
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .topbar-status > span {
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
     }
 
     h2 {
       margin-top: 0;
-      color: var(--accent);
+      margin-bottom: 1rem;
+      font-size: 1.18rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #ffffff;
     }
 
     input,
     button {
       width: 100%;
-      padding: 0.8rem;
-      margin: 0.4rem 0;
-      border: none;
-      border-radius: 6px;
-      font-size: 1rem;
+      padding: 0.82rem 1rem;
+      margin: 0.42rem 0;
+      border-radius: 12px;
+      font-size: 0.96rem;
     }
 
     input {
-      background: #3b3b55;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #fff;
+      outline: none;
+      transition: border-color var(--anim), background var(--anim);
+    }
+
+    input::placeholder {
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    input:focus {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.45);
     }
 
     button {
-      background: var(--accent);
-      color: #111;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      color: #0e1320;
+      font-weight: 600;
       cursor: pointer;
-      transition: background var(--anim);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      transition: background var(--anim), transform 0.12s ease, box-shadow var(--anim);
     }
 
     button:hover {
-      background: #3da688;
+      background: #ffffff;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    button:active {
+      transform: scale(0.985);
+    }
+
+    .btn-secondary {
+      width: auto;
+      padding: 0.5rem 1.05rem;
+      margin: 0;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    .hidden {
+      display: none !important;
     }
 
     .toast {
       position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: var(--accent);
-      color: #111;
-      padding: 0.8rem 1.2rem;
-      border-radius: 8px;
+      bottom: 22px;
+      right: 22px;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+      font-weight: 500;
+      padding: 0.85rem 1.25rem;
+      border-radius: 14px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
       opacity: 0;
       transform: translateY(20px);
-      animation: toastIn .5s forwards;
+      animation: toastIn .35s forwards;
     }
 
     @keyframes fadeIn {
@@ -128,41 +227,53 @@
 <body>
 
   <div class="container">
-    <div class="card" style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-      <div><strong>Biometric Attendance</strong> — <span id="mqttStatus">⏳ Connecting MQTT…</span></div>
-      <div id="dbStatus">Supabase: Checking…</div>
-    </div>
-
-    <!-- Enroll Card -->
-    <div class="card">
-      <h2>Enroll Student</h2>
-      <input id="enrolName" placeholder="Full name">
-      <input id="enrolSID" placeholder="Student ID">
-      <input id="enrolEmail" placeholder="Email">
-      <button id="enrolBtn" onclick="sendEnroll()">Enroll</button>
-    </div>
-
-    <!-- Verify Card -->
-    <div class="card">
-      <h2>Verify Fingerprint</h2>
-      <button id="verifyBtn" onclick="sendVerify()">Start Verify</button>
-      <div id="verifyResult" style="margin-top:0.8rem;"></div>
-    </div>
-
-    <!-- Delete Card -->
-    <div class="card">
-      <h2>Delete Slot</h2>
-      <input id="delSlot" type="number" min="0" max="299" placeholder="Slot # (0-299)">
-      <button onclick="sendDelete()">Delete</button>
-    </div>
-
-    <!-- Supabase Table Card -->
-    <div class="card" style="grid-column: 1 / -1;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
-        <h2 style="margin:0;">Supabase Records</h2>
-        <button style="width:auto; padding:0.4rem 1rem;" onclick="refreshRecords()">Refresh</button>
+    <div class="card topbar">
+      <div class="topbar-status">
+        <strong style="color:var(--text); font-size:1.05rem;">Biometric Attendance</strong>
+        <span id="mqttStatus">⏳ Connecting MQTT…</span>
+        <span id="dbStatus">Supabase: Checking…</span>
       </div>
-      <div id="recordsList" style="margin-top:0.8rem; font-size:0.95rem; overflow-x:auto;">Loading…</div>
+      <div class="topbar-actions">
+        <button id="toggleRecordsBtn" class="btn-secondary" onclick="toggleRecordsSection()">Supabase Records</button>
+      </div>
+    </div>
+
+    <!-- Main Front Screen Cards -->
+    <div id="mainSection" style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:1.25rem;">
+      <!-- Enroll Card -->
+      <div class="card">
+        <h2>Enroll Student</h2>
+        <input id="enrolName" placeholder="Full name">
+        <input id="enrolSID" placeholder="Student ID">
+        <input id="enrolEmail" placeholder="Email">
+        <button id="enrolBtn" onclick="sendEnroll()">Enroll</button>
+      </div>
+
+      <!-- Verify Card -->
+      <div class="card">
+        <h2>Verify Fingerprint</h2>
+        <button id="verifyBtn" onclick="sendVerify()">Start Verify</button>
+        <div id="verifyResult" style="margin-top:0.8rem;"></div>
+      </div>
+
+      <!-- Delete Card -->
+      <div class="card">
+        <h2>Delete Slot</h2>
+        <input id="delSlot" type="number" min="0" max="299" placeholder="Slot # (0-299)">
+        <button onclick="sendDelete()">Delete</button>
+      </div>
+    </div>
+
+    <!-- Separate Supabase Records Section (hidden on front screen) -->
+    <div id="recordsSection" class="card hidden" style="grid-column: 1 / -1;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <h2 style="margin:0;">Supabase Records</h2>
+        <div style="display:flex; gap:0.5rem;">
+          <button class="btn-secondary" onclick="refreshRecords()">Refresh</button>
+          <button class="btn-secondary" onclick="toggleRecordsSection(false)">← Back</button>
+        </div>
+      </div>
+      <div id="recordsList" style="margin-top:1rem; font-size:0.95rem; overflow-x:auto;">Loading…</div>
     </div>
   </div>
 
@@ -254,16 +365,15 @@
        ------------------------------------------------- */
     function initMqtt() {
       const clientId = 'web_' + Math.random().toString(16).substr(2, 8);
+      const brokerUrl = location.protocol === 'https:'
+        ? 'wss://broker.hivemq.com:8884/mqtt'
+        : 'ws://broker.hivemq.com:8000/mqtt';
 
-      /* ----  <-- IMPORTANT: Mosquitto settings  ---- */
-      mqttClient = mqtt.connect({
-        hostname: 'test.mosquitto.org',   // public test broker
-        port: 8081,                       // TLS‑WebSocket port
-        path: '/',                        // Mosquitto uses the root path
+      mqttClient = mqtt.connect(brokerUrl, {
         clientId,
-        protocol: 'wss'                   // force secure WebSocket
+        reconnectPeriod: 3000,
+        connectTimeout: 20000
       });
-      /* ------------------------------------------- */
 
       mqttClient.on('connect', () => {
         console.log('✅ MQTT connected');
@@ -271,6 +381,12 @@
         mqttClient.subscribe('biometric/fingerprint/enrolled');
         mqttClient.subscribe('biometric/fingerprint/verified');
         mqttClient.subscribe('biometric/fingerprint/deleted');
+      });
+      mqttClient.on('reconnect', () => {
+        document.getElementById('mqttStatus').textContent = '⏳ Reconnecting MQTT…';
+      });
+      mqttClient.on('offline', () => {
+        document.getElementById('mqttStatus').textContent = 'MQTT: Offline ⚠️';
       });
       mqttClient.on('error', err => {
         console.error('❌ MQTT error', err);
@@ -411,6 +527,20 @@
       const payload = JSON.stringify({ cmd: 'delete', slot });
       mqttClient.publish('biometric/fingerprint/command', payload);
       showToast(`⏳ Deleting slot ${slot}…`);
+    }
+
+    function toggleRecordsSection(forceOpen) {
+      const mainSec = document.getElementById('mainSection');
+      const recSec = document.getElementById('recordsSection');
+      const btn = document.getElementById('toggleRecordsBtn');
+      const showRecords = typeof forceOpen === 'boolean'
+        ? forceOpen
+        : recSec.classList.contains('hidden');
+
+      recSec.classList.toggle('hidden', !showRecords);
+      mainSec.classList.toggle('hidden', showRecords);
+      btn.textContent = showRecords ? '← Back to Controls' : 'Supabase Records';
+      if (showRecords) refreshRecords();
     }
 
     /* -------------------------------------------------

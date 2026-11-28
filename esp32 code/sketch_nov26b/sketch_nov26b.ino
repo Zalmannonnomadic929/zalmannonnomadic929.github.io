@@ -15,8 +15,8 @@
 const char* WIFI_SSID     = "Suhas's M5";
 const char* WIFI_PASSWORD = "9901112896";
 
-/* MQTT – Mosquitto public test broker (plain TCP for ESP32) */
-const char* MQTT_BROKER   = "test.mosquitto.org";
+/* MQTT – HiveMQ public broker (plain TCP for ESP32) */
+const char* MQTT_BROKER   = "broker.hivemq.com";
 const uint16_t MQTT_PORT  = 1883;
 const char* CMD_TOPIC    = "biometric/fingerprint/command";
 const char* ENROLL_TOPIC = "biometric/fingerprint/enrolled";
@@ -111,7 +111,8 @@ void loop() {
 void connectMqtt() {
   while (!mqttClient.connected()) {
     Serial.print("Connecting to MQTT…");
-    if (mqttClient.connect("ESP32Fingerprint")) {
+    String clientId = "ESP32Bio_" + String((uint32_t)ESP.getEfuseMac(), HEX);
+    if (mqttClient.connect(clientId.c_str())) {
       Serial.println(" connected");
       mqttClient.subscribe(CMD_TOPIC);
     } else {
