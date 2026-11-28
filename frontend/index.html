@@ -47,6 +47,11 @@ td small{display:block;color:var(--muted);font-family:'JetBrains Mono',monospace
 .pill.A{color:var(--muted);background:rgba(138,150,178,.1);border-color:rgba(138,150,178,.3)}
 .hidden{display:none !important}
 .toast{position:fixed;left:20px;bottom:20px;background:var(--panel);border:1px solid var(--green);color:var(--text);padding:12px 16px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.45);z-index:999}
+/* pin lock */
+#pinGate{position:fixed;inset:0;background:radial-gradient(circle at top right,#10203a 0%,var(--bg) 65%);display:grid;place-items:center;padding:20px;z-index:1000}
+.pin-card{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:30px;display:grid;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,.65);text-align:center}
+.pin-ico{width:54px;height:54px;margin:0 auto 4px;border-radius:16px;background:var(--grad);color:#04121a;display:grid;place-items:center;font-size:26px}
+.pin-err{color:var(--red);font-size:13px;min-height:18px}
 /* chatbot */
 #chat{position:fixed;right:20px;bottom:20px;width:min(390px,calc(100vw - 40px));height:min(560px,calc(100vh - 40px));background:var(--panel);border:1px solid #1f6f7a;border-radius:26px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:900}
 #chat.min{height:auto}#chat.min .body,#chat.min .chips,#chat.min .input{display:none}
@@ -68,7 +73,20 @@ td small{display:block;color:var(--muted);font-family:'JetBrains Mono',monospace
 </style>
 </head>
 <body>
-<div class="wrap">
+<!-- PIN Gate -->
+<div id="pinGate">
+  <div class="pin-card">
+    <div class="pin-ico">🔐</div>
+    <h2 id="pinTitle" style="margin:0;font-size:24px;">Bio Vault Access</h2>
+    <p class="sub" id="pinSub">Enter your PIN to access the dashboard.</p>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Enter PIN (min 4 digits)" autocomplete="off" style="text-align:center;letter-spacing:4px;font-size:16px;">
+    <input id="pinConfirm" class="hidden" type="password" inputmode="numeric" maxlength="12" placeholder="Confirm PIN" autocomplete="off" style="text-align:center;letter-spacing:4px;font-size:16px;">
+    <button class="btn" id="pinSubmitBtn" onclick="submitPin()">Unlock</button>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<div class="wrap hidden" id="appWrap">
 
   <!-- Top Bar -->
   <section class="card topbar">
@@ -77,7 +95,11 @@ td small{display:block;color:var(--muted);font-family:'JetBrains Mono',monospace
       <span class="status-pill" id="mqttStatus">⏳ Connecting MQTT…</span>
       <span class="status-pill" id="dbStatus">Supabase: Checking…</span>
     </div>
-    <button class="btn ghost" id="toggleRecordsBtn" onclick="toggleRecordsSection()">Supabase Records</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn ghost" id="toggleRecordsBtn" onclick="toggleRecordsSection()">Supabase Records</button>
+      <button class="btn ghost" onclick="changePin()">Change PIN</button>
+      <button class="btn ghost" onclick="lockApp()">🔒 Lock</button>
+    </div>
   </section>
 
   <!-- 1. Main ESP32 Controls (Front Screen) -->
@@ -148,7 +170,7 @@ td small{display:block;color:var(--muted);font-family:'JetBrains Mono',monospace
 </div>
 
 <!-- 3. Chatbot -->
-<aside id="chat" class="min" aria-label="Bio Vault AI">
+<aside id="chat" class="min hidden" aria-label="Bio Vault AI">
   <div class="head">
     <div class="ico">🤖</div>
     <div><b>Bio Vault AI</b><small id="modeLabel">Supabase lookup + AI</small></div>
@@ -513,9 +535,103 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter') ask($('q').valu
 document.querySelectorAll('.chip').forEach(c => c.onclick = () => ask(c.dataset.q));
 $('minBtn').onclick = () => $('chat').classList.toggle('min');
 
+let appStarted = false;
+const PIN_HASH_KEY = 'biovault_pin_hash';
+const PIN_SESSION_KEY = 'biovault_unlocked';
+
+async function hashPin(pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('biovault:' + pin));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function renderPinGate() {
+  const hasPin = Boolean(localStorage.getItem(PIN_HASH_KEY));
+  $('pinErr').textContent = '';
+  $('pinInput').value = '';
+  $('pinConfirm').value = '';
+  if (hasPin) {
+    $('pinTitle').textContent = 'Bio Vault Access';
+    $('pinSub').textContent = 'Enter your PIN to access the dashboard.';
+    $('pinConfirm').classList.add('hidden');
+    $('pinSubmitBtn').textContent = 'Unlock';
+  } else {
+    $('pinTitle').textContent = 'Create Access PIN';
+    $('pinSub').textContent = 'Set a PIN (at least 4 digits) to protect your website.';
+    $('pinConfirm').classList.remove('hidden');
+    $('pinSubmitBtn').textContent = 'Create PIN & Enter';
+  }
+  setTimeout(() => $('pinInput').focus(), 50);
+}
+
+function unlockApp() {
+  sessionStorage.setItem(PIN_SESSION_KEY, '1');
+  $('pinGate').classList.add('hidden');
+  $('appWrap').classList.remove('hidden');
+  $('chat').classList.remove('hidden');
+  if (!appStarted) {
+    appStarted = true;
+    initMqtt();
+    refreshRecords();
+  }
+}
+
+function lockApp() {
+  sessionStorage.removeItem(PIN_SESSION_KEY);
+  $('appWrap').classList.add('hidden');
+  $('chat').classList.add('hidden');
+  $('pinGate').classList.remove('hidden');
+  renderPinGate();
+}
+
+async function submitPin() {
+  const pin = $('pinInput').value.trim();
+  const savedHash = localStorage.getItem(PIN_HASH_KEY);
+  if (!savedHash) {
+    const confirm = $('pinConfirm').value.trim();
+    if (pin.length < 4) { $('pinErr').textContent = 'PIN must be at least 4 characters.'; return; }
+    if (pin !== confirm) { $('pinErr').textContent = 'PINs do not match.'; return; }
+    localStorage.setItem(PIN_HASH_KEY, await hashPin(pin));
+    unlockApp();
+    showToast('🔐 PIN created');
+    return;
+  }
+  if (!pin) { $('pinErr').textContent = 'Please enter your PIN.'; return; }
+  const enteredHash = await hashPin(pin);
+  if (enteredHash !== savedHash) {
+    $('pinErr').textContent = 'Incorrect PIN. Try again.';
+    $('pinInput').value = '';
+    $('pinInput').focus();
+    return;
+  }
+  unlockApp();
+}
+
+async function changePin() {
+  const current = prompt('Enter current PIN:');
+  if (current === null) return;
+  const savedHash = localStorage.getItem(PIN_HASH_KEY);
+  if (savedHash && (await hashPin(current.trim())) !== savedHash) {
+    alert('Incorrect current PIN.');
+    return;
+  }
+  const next = prompt('Enter new PIN (min 4 digits):');
+  if (!next || next.trim().length < 4) {
+    alert('PIN must be at least 4 characters.');
+    return;
+  }
+  localStorage.setItem(PIN_HASH_KEY, await hashPin(next.trim()));
+  showToast('🔐 PIN updated');
+}
+
+$('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+$('pinConfirm').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+
 window.addEventListener('load', () => {
-  initMqtt();
-  refreshRecords();
+  if (localStorage.getItem(PIN_HASH_KEY) && sessionStorage.getItem(PIN_SESSION_KEY) === '1') {
+    unlockApp();
+  } else {
+    renderPinGate();
+  }
 });
 </script>
 </body>
