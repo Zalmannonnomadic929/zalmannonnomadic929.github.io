@@ -1,307 +1,409 @@
 /* -------------------------------------------------------------
-   ESP32 – Automatic fingerprint enrollment via MQTT
+   ESP32 – Fingerprint enrol / delete / verify via MQTT
+   + OLED (U8g2) + Supabase (cloud “SuperBase”) for student data
    ------------------------------------------------------------- */
 #include <HardwareSerial.h>
 #include <Adafruit_Fingerprint.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
-#include <EEPROM.h>
+#include <U8g2lib.h>
+#include <HTTPClient.h>               // <-- NEW
 
-/* -------------------------------------------------------------
-   USER SETTINGS
-   ------------------------------------------------------------- */
-const char* WIFI_SSID     = "Suhas's M5";      // <-- your Wi‑Fi SSID
-const char* WIFI_PASSWORD = "9901112896";     // <-- your Wi‑Fi password
+/* -------------------- USER SETTINGS -------------------- */
+const char* WIFI_SSID     = "Suhas's M5";
+const char* WIFI_PASSWORD = "9901112896";
 
-// MQTT broker (public HiveMQ, WebSocket port)
-const char* MQTT_BROKER   = "broker.hivemq.com";
+/* MQTT – Mosquitto public test broker (plain TCP for ESP32) */
+const char* MQTT_BROKER   = "test.mosquitto.org";
 const uint16_t MQTT_PORT  = 1883;
-const char* ENROLL_CMD_TOPIC   = "biometric/fingerprint/command";
-const char* ENROLL_RESULT_TOPIC = "biometric/fingerprint/enrolled";
+const char* CMD_TOPIC    = "biometric/fingerprint/command";
+const char* ENROLL_TOPIC = "biometric/fingerprint/enrolled";
+const char* DELETE_TOPIC = "biometric/fingerprint/deleted";
+const char* VERIFY_TOPIC = "biometric/fingerprint/verified";
 
-/* -------------------------------------------------------------
-   FINGERPRINT UART SETTINGS (adjust if your wiring is different)
-   ------------------------------------------------------------- */
-constexpr int FP_RX_PIN = 22;          // sensor TX -> ESP32 RX
-constexpr int FP_TX_PIN = 21;          // sensor RX -> ESP32 TX
-constexpr uint32_t FP_BAUD = 57600;    // most modules default to 57600 (try 9600 if needed)
+// -------------------- SUPABASE SETTINGS --------------------
+// Host only – no https:// and no port
+const char* SUPABASE_HOST     = "https://xxjkujrihaguooycpevx.supabase.co/rest/v1/student_fingerprints?select=*&apikey=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTc2MTQ4MCwiZXhwIjoyMTExMzM3NDgwfQ.3m3ohT3f4lvIBxly-tVNy6FLbguI9bJekswwgS6vkoA";
+const char* SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NjE0ODAsImV4cCI6MjExMTMzNzQ4MH0.dgpCWnsAoI4YpxnNp2Hy0kW5MfM6klbRRFOpiAmWU2g";                 // <-- replace
+const char* SUPABASE_SVC_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTc2MTQ4MCwiZXhwIjoyMTExMzM3NDgwfQ.3m3ohT3f4lvIBxly-tVNy6FLbguI9bJekswwgS6vkoA";        // <-- optional for debugging
 
-/* -------------------------------------------------------------
-   GLOBAL OBJECTS
-   ------------------------------------------------------------- */
-HardwareSerial fpSerial(2);                     // UART2
-Adafruit_Fingerprint finger(&fpSerial);         // fingerprint driver
+/* -------------------- FINGERPRINT UART -------------------- */
+constexpr int FP_RX_PIN = 22;          // sensor TX → ESP32 RX
+constexpr int FP_TX_PIN = 21;          // sensor RX → ESP32 TX
+constexpr uint32_t FP_BAUD = 57600;
 
-WiFiClient   wifiClient;
+/* -------------------- OLED (software I2C) -------------------- */
+const uint8_t OLED_SDA = 4;
+const uint8_t OLED_SCL = 5;
+U8G2_SSD1306_128X64_NONAME_F_SW_I2C u8g2(
+    U8G2_R0, OLED_SCL, OLED_SDA, U8X8_PIN_NONE);
+
+/* -------------------- GLOBAL OBJECTS -------------------- */
+HardwareSerial fpSerial(2);                     // UART2 for fingerprint sensor
+Adafruit_Fingerprint finger(&fpSerial);         // driver
+WiFiClient wifiClient;                         // plain TCP for MQTT
 PubSubClient mqttClient(wifiClient);
 
-/* EEPROM layout: each slot (0‑199) stores a 16‑bit student ID.
-   We also store a 1‑byte flag that indicates the slot is used.
-   Total size = 200 * 3 = 600 bytes (well below the 512 KB ESP32 EEPROM). */
-constexpr uint16_t EEPROM_SIZE = 200 * 3;   // 3 bytes per slot: flag + uint16_t ID
-constexpr uint8_t  FLAG_USED   = 0xA5;     // arbitrary non‑zero marker
+/* -------------------- STATE -------------------- */
+enum Command { NONE, ENROLL, VERIFY, DELETE, DISPLAY_MSG };
+Command pendingCmd = NONE;
+uint16_t targetSlot = 0;          // slot supplied by UI (0‑299)
+bool slotProvided   = false;
+String pendingLabel = "";         // name from UI (enroll)
+String pendingID    = "";         // student ID from UI (enroll)
+String pendingEmail = "";         // email from UI (enroll)
 
 /* -------------------------------------------------------------
-   FUNCTION PROTOTYPES
+   Forward declaration of the OLED helper (required before setup)
    ------------------------------------------------------------- */
-void connectWiFi();
-void ensureMqtt();
-void mqttCallback(char* topic, byte* payload, unsigned int length);
-bool enrollFingerprint(const char* name, const char* sid, const char* email);
-void storeStudent(uint8_t slot, uint16_t studentId);
-uint16_t readStudentId(uint8_t slot, bool& used);
-void publishEnrollResult(bool success, const char* name, const char* sid,
-                         const char* email, int8_t slot, const char* errMsg = nullptr);
+void showMessage(const String& line1, const String& line2 = "");
 
-/* -------------------------------------------------------------
-   SETUP
-   ------------------------------------------------------------- */
+/* ------------------------------------------------------------- */
 void setup() {
   Serial.begin(115200);
-  delay(1000);
+  while (!Serial) delay(10);
+  u8g2.begin();
+  showMessage("Booting…");
 
-  // ----- UART for fingerprint sensor -----
-  fpSerial.begin(FP_BAUD, SERIAL_8N1, FP_RX_PIN, FP_TX_PIN);
-  finger.begin(FP_BAUD);                 // void return
-  if (!finger.verifyPassword()) {
-    Serial.println(F("\n❌ Fingerprint sensor not responding – check wiring/baud."));
-    while (true) delay(100);
-  }
-  Serial.println(F("\n✔ Fingerprint sensor ready"));
-
-  // ----- EEPROM -----
-  EEPROM.begin(EEPROM_SIZE);
-  Serial.println(F("🔧 EEPROM initialised"));
-
-  // ----- Wi‑Fi -----
-  connectWiFi();
-
-  // ----- MQTT -----
-  mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
-  mqttClient.setCallback(mqttCallback);
-}
-
-/* -------------------------------------------------------------
-   MAIN LOOP
-   ------------------------------------------------------------- */
-void loop() {
-  // keep MQTT alive
-  if (!mqttClient.connected()) {
-    ensureMqtt();
-  } else {
-    mqttClient.loop();
-  }
-}
-
-/* -------------------------------------------------------------
-   Wi‑Fi helper
-   ------------------------------------------------------------- */
-void connectWiFi() {
-  Serial.printf("\nConnecting to Wi‑Fi %s …", WIFI_SSID);
+   /* ---- Wi‑Fi (unchanged) ---- */
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  uint8_t attempts = 0;
-  while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+  while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print('.');
-    attempts++;
   }
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n📶 Wi‑Fi connected, IP: " + WiFi.localIP().toString());
+  Serial.println("\nWiFi connected");
+  showMessage("Wi‑Fi OK");
+
+  /* ---- Fingerprint sensor ---- */
+  // Initialise the hardware serial on the pins you actually use
+  fpSerial.begin(FP_BAUD, SERIAL_8N1, FP_RX_PIN, FP_TX_PIN);
+  // Tell the Adafruit driver which serial to use (baud is required)
+  finger.begin(FP_BAUD);
+
+  if (finger.verifyPassword()) {
+    Serial.println("Fingerprint sensor detected");
   } else {
-    Serial.println("\n⚠ Wi‑Fi connection failed – MQTT will be unavailable.");
+    Serial.println("Fingerprint sensor not found");
+    showMessage("Finger sensor err");
+  }
+
+  /* ‑‑‑ MQTT ‑‑‑ */
+  mqttClient.setKeepAlive(60);
+  mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
+  mqttClient.setCallback(mqttCallback);
+  connectMqtt();
+}
+
+/* ------------------------------------------------------------- */
+void loop() {
+  if (!mqttClient.connected()) connectMqtt();
+  mqttClient.loop();
+
+  if (pendingCmd != NONE) {
+    handleCommand();
+    pendingCmd = NONE;               // reset after handling
   }
 }
 
-/* -------------------------------------------------------------
-   MQTT reconnection helper
-   ------------------------------------------------------------- */
-void ensureMqtt() {
-  Serial.print("\n🔌 MQTT connecting…");
+/* ------------------------------------------------------------- */
+void connectMqtt() {
   while (!mqttClient.connected()) {
-    String clientId = "esp32_fp_" + String(random(0xffff), HEX);
-    if (mqttClient.connect(clientId.c_str())) {
-      Serial.println(" ✅");
-      // subscribe to the command topic
-      mqttClient.subscribe(ENROLL_CMD_TOPIC);
+    Serial.print("Connecting to MQTT…");
+    if (mqttClient.connect("ESP32Fingerprint")) {
+      Serial.println(" connected");
+      mqttClient.subscribe(CMD_TOPIC);
     } else {
-      Serial.print(" ❌ (rc=");
+      Serial.print(" failed, rc=");
       Serial.print(mqttClient.state());
-      Serial.println(") retry in 3 s");
+      Serial.println(" retry in 3s");
       delay(3000);
     }
   }
 }
 
-/* -------------------------------------------------------------
-   MQTT callback – handles enrollment command
-   ------------------------------------------------------------- */
+/* ------------------------------------------------------------- */
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
-  // We only expect messages on ENROLL_CMD_TOPIC
-  if (strcmp(topic, ENROLL_CMD_TOPIC) != 0) return;
+  String msg;
+  for (unsigned int i = 0; i < length; ++i) msg += (char)payload[i];
+  Serial.printf("🔎 MQTT %s – %s\n", topic, msg.c_str());
 
-  StaticJsonDocument<256> doc;
-  DeserializationError err = deserializeJson(doc, payload, length);
+  // Expected JSON:
+  // { "cmd":"enroll|verify|delete", "slot":0, "name":"John", "sid":"123", "email":".." }
+  DynamicJsonDocument doc(256);
+  DeserializationError err = deserializeJson(doc, msg);
   if (err) {
-    Serial.println(F("❌ MQTT payload not valid JSON"));
-    publishEnrollResult(false, nullptr, nullptr, nullptr, -1,
-                        "invalid JSON");
+    Serial.println("❌ JSON parse error");
     return;
   }
-
   const char* cmd = doc["cmd"];
-  if (!cmd || strcmp(cmd, "enroll") != 0) {
-    // ignore unknown commands
+  if (!cmd) {
+    Serial.println("❌ Missing cmd");
+    return;
+  }
+  slotProvided = doc.containsKey("slot");
+  targetSlot   = doc["slot"] | 0;                         // defaults to 0
+  pendingLabel = doc["label"] | doc["name"] | "";         // name / label
+  pendingID    = doc["id"]   | doc["sid"]  | "";          // student id
+  pendingEmail = doc["email"] | "";                       // student email
+
+  if (strcmp(cmd, "enroll") == 0)  pendingCmd = ENROLL;
+  else if (strcmp(cmd, "verify") == 0) pendingCmd = VERIFY;
+  else if (strcmp(cmd, "delete") == 0) pendingCmd = DELETE;
+  else if (strcmp(cmd, "display") == 0) pendingCmd = DISPLAY_MSG;
+  else Serial.println("❌ Unknown cmd");
+}
+
+/* ------------------------------------------------------------- */
+void handleCommand() {
+  switch (pendingCmd) {
+    case ENROLL:      enrollFinger(); break;
+    case VERIFY:      verifyFinger(); break;
+    case DELETE:      deleteFinger(); break;
+    case DISPLAY_MSG: showMessage(pendingLabel, pendingID); break;
+    default: break;
+  }
+}
+
+/* -------------------- HELPERS -------------------- */
+int findFreeSlot() {
+  for (uint16_t s = 0; s < 300; ++s) {
+    if (finger.loadModel(s) != FINGERPRINT_OK) {
+      return s;
+    }
+  }
+  return -1;
+}
+
+bool waitForFinger(uint32_t timeoutMs) {
+  uint32_t start = millis();
+  while (millis() - start < timeoutMs) {
+    int p = finger.getImage();
+    if (p == FINGERPRINT_OK) return true;
+    mqttClient.loop();
+    delay(50);
+  }
+  return false;
+}
+
+/* -------------------- ENROLL -------------------- */
+void enrollFinger() {
+  if (!slotProvided) {
+    int freeSlot = findFreeSlot();
+    if (freeSlot < 0) {
+      showMessage("Memory full (300)");
+      mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
+      return;
+    }
+    targetSlot = (uint16_t)freeSlot;
+  }
+
+  if (targetSlot >= 300) {               // limit to 300 templates
+    showMessage("Slot > 299");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
     return;
   }
 
-  const char* name  = doc["name"];
-  const char* sid   = doc["sid"];
-  const char* email = doc["email"];
-
-  if (!name || !sid || !email) {
-    publishEnrollResult(false, nullptr, nullptr, nullptr, -1,
-                        "missing fields");
+  showMessage("Place finger (1/2)");
+  if (!waitForFinger(15000)) {
+    Serial.println("❌ Timeout waiting for finger 1");
+    showMessage("Enroll timeout");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
+    return;
+  }
+  if (finger.image2Tz(1) != FINGERPRINT_OK) {
+    Serial.println("❌ image2Tz(1) failed");
+    showMessage("Scan 1 err");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
     return;
   }
 
-  Serial.printf("\n📩 Enroll command received for %s (ID %s)\n", name, sid);
-  bool ok = enrollFingerprint(name, sid, email);
-  // `enrollFingerprint` will call `publishEnrollResult` itself,
-  // so we don’t need to do anything else here.
+  showMessage("Remove finger...");
+  uint32_t rmStart = millis();
+  while (millis() - rmStart < 5000) {
+    if (finger.getImage() == FINGERPRINT_NOFINGER) break;
+    delay(50);
+  }
+  delay(300);
+
+  showMessage("Place same (2/2)");
+  if (!waitForFinger(15000)) {
+    Serial.println("❌ Timeout waiting for finger 2");
+    showMessage("Enroll timeout");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
+    return;
+  }
+  if (finger.image2Tz(2) != FINGERPRINT_OK) {
+    Serial.println("❌ image2Tz(2) failed");
+    showMessage("Scan 2 err");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
+    return;
+  }
+
+  if (finger.createModel() != FINGERPRINT_OK) {
+    Serial.println("❌ createModel failed");
+    showMessage("Prints mismatch");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
+    return;
+  }
+  if (finger.storeModel(targetSlot) != FINGERPRINT_OK) {
+    Serial.println("❌ storeModel failed");
+    showMessage("Store failed");
+    mqttClient.publish(ENROLL_TOPIC, "{\"success\":false}");
+    return;
+  }
+
+  Serial.println("✅ Enrolled slot=" + String(targetSlot));
+  String enrollPayload = String("{\"success\":true,\"slot\":") + targetSlot +
+                         ",\"name\":\"" + pendingLabel +
+                         "\",\"sid\":\"" + pendingID +
+                         "\",\"email\":\"" + pendingEmail + "\"}";
+  mqttClient.publish(ENROLL_TOPIC, enrollPayload.c_str());
+  showMessage("Enrolled:", pendingLabel);
+}
+
+/* -------------------- VERIFY -------------------- */
+void verifyFinger() {
+  showMessage("Scan finger…");
+  if (!waitForFinger(10000)) {
+    Serial.println("❌ no image");
+    mqttClient.publish(VERIFY_TOPIC, "{\"success\":false}");
+    showMessage("No finger");
+    return;
+  }
+  int p = finger.image2Tz(1);
+  if (p != FINGERPRINT_OK) {
+    Serial.println("❌ image2Tz failed");
+    mqttClient.publish(VERIFY_TOPIC, "{\"success\":false}");
+    showMessage("Scan err");
+    return;
+  }
+  p = finger.fingerFastSearch();
+  if (p == FINGERPRINT_OK) {
+    uint16_t foundSlot = finger.fingerID;
+    Serial.println("✅ Match! slot=" + String(foundSlot));
+    String verifyPayload = String("{\"success\":true,\"slot\":") + foundSlot + ",\"needLookup\":true}";
+    mqttClient.publish(VERIFY_TOPIC, verifyPayload.c_str());
+    showMessage("Matched slot " + String(foundSlot), "Loading...");
+  } else {
+    Serial.println("❌ No match");
+    String verifyPayload = String("{\"success\":false}");
+    mqttClient.publish(VERIFY_TOPIC, verifyPayload.c_str());
+    showMessage("No match");
+  }
+}
+
+/* -------------------- DELETE -------------------- */
+void deleteFinger() {
+  if (targetSlot >= 300) {
+    showMessage("Slot > 299");
+    return;
+  }
+  int p = finger.deleteModel(targetSlot);
+  if (p == FINGERPRINT_OK) {
+    Serial.println("✅ Deleted slot=" + String(targetSlot));
+    String delPayload = String("{\"success\":true,\"slot\":") + targetSlot + "}";
+    mqttClient.publish(DELETE_TOPIC, delPayload.c_str());
+    showMessage("Deleted slot " + String(targetSlot));
+  } else {
+    Serial.println("❌ Delete failed");
+    String delPayload = String("{\"success\":false,\"slot\":") + targetSlot + "}";
+    mqttClient.publish(DELETE_TOPIC, delPayload.c_str());
+    showMessage("Delete err");
+  }
 }
 
 /* -------------------------------------------------------------
-   ENROLLMENT ROUTINE (runs automatically, no Serial prompts)
+   OLED helper – now declared before any use
    ------------------------------------------------------------- */
-bool enrollFingerprint(const char* name, const char* sid, const char* email) {
-  // -------------------------------------------------
-  // 1. Capture first image
-  // -------------------------------------------------
-  unsigned long start = millis();
-  while (finger.getImage() != FINGERPRINT_OK) {
-    if (millis() - start > 10000) {   // timeout after 10 s
-      publishEnrollResult(false, name, sid, email, -1,
-                          "timeout waiting for first finger");
-      return false;
-    }
-    delay(100);
-  }
-  if (finger.image2Tz(1) != FINGERPRINT_OK) {
-    publishEnrollResult(false, name, sid, email, -1,
-                        "first image conversion failed");
+void showMessage(const String& line1, const String& line2) {
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_6x10_tr);
+  u8g2.drawStr(0, 12, line1.c_str());
+  if (line2.length()) u8g2.drawStr(0, 24, line2.c_str());
+  u8g2.sendBuffer();
+}
+
+/* -------------------- SUPABASE HELPERS -------------------- */
+bool beginSupabaseHttp(WiFiClientSecure& client, HTTPClient& http, const String& url) {
+  client.setInsecure();                     // dev only – ignore cert validation
+  client.setTimeout(15000);                 // 15,000 ms (Core 3.x uses milliseconds)
+  client.setHandshakeTimeout(15);           // 15 s TLS handshake timeout
+  http.setConnectTimeout(15000);
+  http.setTimeout(15000);
+  if (!http.begin(client, url)) {
+    Serial.println("❌ http.begin failed");
     return false;
   }
-
-  // -------------------------------------------------
-  // 2. Prompt user (via status LEDs on the board, or just pause)
-  // -------------------------------------------------
-  delay(1500);   // give user a moment to lift finger
-
-  // -------------------------------------------------
-  // 3. Capture second image (same finger)
-  // -------------------------------------------------
-  start = millis();
-  while (finger.getImage() != FINGERPRINT_OK) {
-    if (millis() - start > 10000) {
-      publishEnrollResult(false, name, sid, email, -1,
-                          "timeout waiting for second finger");
-      return false;
-    }
-    delay(100);
-  }
-  if (finger.image2Tz(2) != FINGERPRINT_OK) {
-    publishEnrollResult(false, name, sid, email, -1,
-                        "second image conversion failed");
-    return false;
-  }
-
-  // -------------------------------------------------
-  // 4. Create combined model
-  // -------------------------------------------------
-  if (finger.createModel() != FINGERPRINT_OK) {
-    publishEnrollResult(false, name, sid, email, -1,
-                        "templates did not match");
-    return false;
-  }
-
-  // -------------------------------------------------
-  // 5. Find a free slot (0‑199) – very simple linear search
-  // -------------------------------------------------
-  uint8_t slot;
-  for (slot = 0; slot < 200; slot++) {
-    bool used;
-    readStudentId(slot, used);   // we only need the flag to know if occupied
-    if (!used) break;
-  }
-  if (slot == 200) {
-    publishEnrollResult(false, name, sid, email, -1,
-                        "no free slot available");
-    return false;
-  }
-
-  // -------------------------------------------------
-  // 6. Store the model
-  // -------------------------------------------------
-  if (finger.storeModel(slot) != FINGERPRINT_OK) {
-    publishEnrollResult(false, name, sid, email, -1,
-                        "failed to store fingerprint");
-    return false;
-  }
-
-  // -------------------------------------------------
-  // 7. Persist student ID (uint16_t) in EEPROM
-  // -------------------------------------------------
-  uint16_t studentId = (uint16_t)atoi(sid);   // simple conversion; adapt if IDs > 65535
-  storeStudent(slot, studentId);
-
-  // -------------------------------------------------
-  // 8. Publish success
-  // -------------------------------------------------
-  publishEnrollResult(true, name, sid, email, slot);
+  http.addHeader("apikey", SUPABASE_ANON_KEY);
+  http.addHeader("Authorization", String("Bearer ") + SUPABASE_ANON_KEY);
   return true;
 }
 
-/* -------------------------------------------------------------
-   EEPROM helpers
-   ------------------------------------------------------------- */
-void storeStudent(uint8_t slot, uint16_t studentId) {
-  uint16_t base = slot * 3;               // 3 bytes per slot
-  EEPROM.write(base,     FLAG_USED);      // flag = used
-  EEPROM.write(base + 1, (studentId >> 8) & 0xFF); // high byte
-  EEPROM.write(base + 2, studentId & 0xFF);        // low byte
-  EEPROM.commit();
-  Serial.printf("💾 Stored student %u at slot %d\n", studentId, slot);
-}
-
-uint16_t readStudentId(uint8_t slot, bool& used) {
-  uint16_t base = slot * 3;
-  uint8_t flag = EEPROM.read(base);
-  used = (flag == FLAG_USED);
-  if (!used) return 0xFFFF;
-  uint8_t hi = EEPROM.read(base + 1);
-  uint8_t lo = EEPROM.read(base + 2);
-  return (hi << 8) | lo;
-}
-
-/* -------------------------------------------------------------
-   Publish enrollment result (JSON) to MQTT
-   ------------------------------------------------------------- */
-void publishEnrollResult(bool success, const char* name, const char* sid,
-                         const char* email, int8_t slot, const char* errMsg) {
-  StaticJsonDocument<256> doc;
-  doc["success"] = success;
-  if (success) {
-    doc["name"] = name;
-    doc["sid"]  = sid;
-    doc["email"] = email;
-    doc["slot"] = slot;
-  } else {
-    doc["error"] = errMsg ? errMsg : "unknown";
+void logTlsError(WiFiClientSecure& client, int httpCode) {
+  if (httpCode < 0) {
+    char errBuf[128] = {0};
+    client.lastError(errBuf, sizeof(errBuf));
+    Serial.printf("TLS lastError: %s\n", errBuf);
   }
+}
 
-  char buffer[256];
-  serializeJson(doc, buffer);
-  mqttClient.publish(ENROLL_RESULT_TOPIC, buffer);
-  Serial.printf("📡 Enrollment result published: %s\n", buffer);
+bool postSupabase(uint16_t slot, const String& name, const String& sid, const String& email) {
+  String url = String("https://") + SUPABASE_HOST + "/rest/v1/student_fingerprints";
+  DynamicJsonDocument doc(384);
+  doc["slot"]  = slot;
+  doc["name"]  = name;
+  doc["sid"]   = sid;
+  doc["email"] = email;
+  String payload; serializeJson(doc, payload);
+
+  WiFiClientSecure client;
+  HTTPClient http;
+  if (!beginSupabaseHttp(client, http, url)) return false;
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Prefer", "return=minimal,resolution=merge-duplicates");
+  int httpCode = http.POST(payload);
+  Serial.printf("POST status: %d (%s)\n", httpCode, http.errorToString(httpCode).c_str());
+  logTlsError(client, httpCode);
+  if (httpCode >= 400) {
+    Serial.println("POST body: " + http.getString());
+  }
+  http.end();
+  return httpCode >= 200 && httpCode < 300;
+}
+
+bool getSupabase(uint16_t slot, String& outName, String& outSID) {
+  String url = String("https://") + SUPABASE_HOST +
+               "/rest/v1/student_fingerprints?slot=eq." + slot + "&select=name,sid";
+  WiFiClientSecure client;
+  HTTPClient http;
+  if (!beginSupabaseHttp(client, http, url)) return false;
+  int httpCode = http.GET();
+  Serial.printf("GET status: %d (%s)\n", httpCode, http.errorToString(httpCode).c_str());
+  logTlsError(client, httpCode);
+  if (httpCode != 200) { http.end(); return false; }
+
+  String body = http.getString();
+  http.end();
+
+  DynamicJsonDocument resp(512);
+  DeserializationError err = deserializeJson(resp, body);
+  if (err || resp.size() == 0) return false;
+  outName = resp[0]["name"].as<String>();
+  outSID  = resp[0]["sid"].as<String>();
+  return true;
+}
+
+bool deleteSupabase(uint16_t slot) {
+  String url = String("https://") + SUPABASE_HOST +
+               "/rest/v1/student_fingerprints?slot=eq." + slot;
+  WiFiClientSecure client;
+  HTTPClient http;
+  if (!beginSupabaseHttp(client, http, url)) return false;
+  int httpCode = http.sendRequest("DELETE", "");
+  Serial.printf("DELETE status: %d (%s)\n", httpCode, http.errorToString(httpCode).c_str());
+  logTlsError(client, httpCode);
+  http.end();
+  return httpCode >= 200 && httpCode < 300;
 }

@@ -1,43 +1,14 @@
 // -------------------------------------------------
 // MQTT connection (HiveMQ public broker over WebSockets)
 // -------------------------------------------------
-const brokerUrl = 'wss://broker.hivemq.com:8000/mqtt';
+const brokerUrl = 'ws://broker.hivemq.com:8000/mqtt';   // <-- use ws:// for local testing
 const clientId = 'webclient_' + Math.random().toString(16).substr(2, 8);
-const mqtt = window.mqtt;               // loaded from CDN
+
 
 let mqttClient = null;
 
-function initMqtt() {
-  mqttClient = mqtt.connect(brokerUrl, { clientId });
-
-  mqttClient.on('connect', () => {
-    console.log('✅ MQTT connected');
-    setStatus('Connected to broker', 'lime');
-    // subscribe to enrollment result topic so we can display feedback
-    mqttClient.subscribe('biometric/fingerprint/enrolled');
-  });
-
-  mqttClient.on('message', (topic, payload) => {
-    if (topic === 'biometric/fingerprint/enrolled') {
-      try {
-        const data = JSON.parse(payload.toString());
-        if (data.success) {
-          setStatus(`✅ Enrolled: ${data.name} (slot ${data.slot})`, 'lime');
-        } else {
-          setStatus(`❌ Enroll failed: ${data.error}`, 'red');
-        }
-      } catch (_) {
-        setStatus('❌ Invalid enrollment response', 'red');
-      }
-    }
-  });
-
-  mqttClient.on('error', err => {
-    console.error('MQTT error', err);
-    setStatus('MQTT error', 'red');
-  });
-}
-
+// -------------------------------------------------
+// UI helpers
 // -------------------------------------------------
 function setStatus(txt, colour = '#fffa') {
   const el = document.getElementById('status');
@@ -45,8 +16,65 @@ function setStatus(txt, colour = '#fffa') {
   el.style.color = colour;
 }
 
+// enable / disable all action buttons
+function setButtonsEnabled(enabled) {
+  document.getElementById('registerBtn').disabled = !enabled;
+  document.getElementById('enrollBtn').disabled = !enabled;
+  document.getElementById('verifyBtn').disabled = !enabled;
+  document.getElementById('deleteBtn').disabled = !enabled;
+}
+
 // -------------------------------------------------
-// Register student data (existing endpoint – unchanged)
+// Initialise MQTT
+// -------------------------------------------------
+function initMqtt() {
+  mqttClient = mqtt.connect(brokerUrl, { clientId });
+
+  mqttClient.on('connect', () => {
+    console.log('✅ MQTT connected');
+    setStatus('Connected to broker', 'lime');
+    setButtonsEnabled(true);
+    // Subscribe to the three result topics
+    mqttClient.subscribe('biometric/fingerprint/enrolled');
+    mqttClient.subscribe('biometric/fingerprint/deleted');
+    mqttClient.subscribe('biometric/fingerprint/verified');
+  });
+
+  mqttClient.on('disconnect', () => {
+    console.warn('⚠ MQTT disconnected');
+    setStatus('MQTT disconnected', 'red');
+    setButtonsEnabled(false);
+  });
+
+  mqttClient.on('error', err => {
+    console.error('❌ MQTT error', err);
+    setStatus('MQTT error', 'red');
+    setButtonsEnabled(false);
+  });
+
+  mqttClient.on('message', (topic, payload) => {
+    try {
+      const data = JSON.parse(payload.toString());
+      console.log('📩 MQTT message', topic, data);
+      if (topic === 'biometric/fingerprint/enrolled') {
+        if (data.success) setStatus(`✅ Enrolled ${data.name} (slot ${data.slot})`, 'lime');
+        else setStatus(`❌ Enroll error: ${data.error || 'unknown'}`, 'red');
+      } else if (topic === 'biometric/fingerprint/deleted') {
+        if (data.success) setStatus(`✅ Deleted slot ${data.slot}`, 'lime');
+        else setStatus(`❌ Delete error: ${data.error || 'unknown'}`, 'red');
+      } else if (topic === 'biometric/fingerprint/verified') {
+        if (data.success) setStatus(`✅ Verified ${data.studentId}`, 'lime');
+        else setStatus('❌ No match', 'red');
+      }
+    } catch (e) {
+      console.error('⚠ Invalid JSON payload', e);
+    }
+  });
+}
+
+// -------------------------------------------------
+// Register student data (optional – kept for completeness)
+// -------------------------------------------------
 document.getElementById('studentForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = document.getElementById('name').value.trim();
@@ -57,15 +85,10 @@ document.getElementById('studentForm').addEventListener('submit', e => {
     setStatus('All fields required', 'red');
     return;
   }
-  const payload = JSON.stringify({ name, sid, email, ts: Date.now() });
-  // This POST goes to the Express backend you already have:
-  fetch('/api/upload-firmware', {        // reuse existing endpoint just as a placeholder
-    method: 'POST',
-    body: new FormData()
-  }).catch(() => { }); // no‑op – real registration is done via MQTT below
 
-  // Publish the student data to a generic topic (you may keep or remove)
-  if (mqttClient && mqttClient.connected()) {
+  const payload = JSON.stringify({ name, sid, email, ts: Date.now() });
+
+  if (mqttClient && mqttClient.connected) {
     mqttClient.publish('biometric/student/register', payload, { qos: 0 }, err => {
       if (err) setStatus('Publish failed', 'red');
       else setStatus('Student data sent', 'lime');
@@ -76,7 +99,8 @@ document.getElementById('studentForm').addEventListener('submit', e => {
 });
 
 // -------------------------------------------------
-// Enroll fingerprint – sends command + student data
+// Enroll fingerprint button
+// -------------------------------------------------
 document.getElementById('enrollBtn').addEventListener('click', () => {
   const name = document.getElementById('name').value.trim();
   const sid = document.getElementById('sid').value.trim();
@@ -95,8 +119,10 @@ document.getElementById('enrollBtn').addEventListener('click', () => {
     ts: Date.now()
   });
 
-  if (mqttClient && mqttClient.connected()) {
+  if (mqttClient && mqttClient.connected) {
+    setButtonsEnabled(false);
     mqttClient.publish('biometric/fingerprint/command', payload, { qos: 0 }, err => {
+      setButtonsEnabled(true);
       if (err) setStatus('Enroll command failed', 'red');
       else setStatus('Enroll command sent – place finger on ESP32', 'lime');
     });
@@ -106,4 +132,50 @@ document.getElementById('enrollBtn').addEventListener('click', () => {
 });
 
 // -------------------------------------------------
-initMqtt();   // start the MQTT connection as soon as the page loads
+// Verify fingerprint button
+// -------------------------------------------------
+document.getElementById('verifyBtn').addEventListener('click', () => {
+  const payload = JSON.stringify({ cmd: 'verify', ts: Date.now() });
+
+  if (mqttClient && mqttClient.connected) {
+    setButtonsEnabled(false);
+    mqttClient.publish('biometric/fingerprint/command', payload, { qos: 0 }, err => {
+      setButtonsEnabled(true);
+      if (err) setStatus('Verify command failed', 'red');
+      else setStatus('Verify command sent – place finger', 'lime');
+    });
+  } else {
+    setStatus('MQTT not connected', 'orange');
+  }
+});
+
+// -------------------------------------------------
+// Delete fingerprint button
+// -------------------------------------------------
+document.getElementById('deleteBtn').addEventListener('click', () => {
+  const slotVal = document.getElementById('deleteSlot').value;
+  const slot = parseInt(slotVal, 10);
+  if (isNaN(slot) || slot < 0 || slot > 199) {
+    setStatus('Enter a valid slot (0‑199) to delete', 'red');
+    return;
+  }
+
+  const payload = JSON.stringify({ cmd: 'delete', slot, ts: Date.now() });
+
+  if (mqttClient && mqttClient.connected) {
+    setButtonsEnabled(false);
+    mqttClient.publish('biometric/fingerprint/command', payload, { qos: 0 }, err => {
+      setButtonsEnabled(true);
+      if (err) setStatus('Delete command failed', 'red');
+      else setStatus(`Delete command sent for slot ${slot}`, 'lime');
+    });
+  } else {
+    setStatus('MQTT not connected', 'orange');
+  }
+});
+
+// -------------------------------------------------
+// Start everything
+// -------------------------------------------------
+setButtonsEnabled(false);   // disable until MQTT is up
+initMqtt();

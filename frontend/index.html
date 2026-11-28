@@ -2,93 +2,425 @@
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8" />
-  <title>Student Registration – Glassy UI</title>
+  <meta charset="UTF-8">
+  <title>Biometric Attendance</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
+    :root {
+      --bg: #1e1e2f;
+      --card: #2a2a3d;
+      --accent: #4ecca3;
+      --text: #e0e0e0;
+      --radius: 12px;
+      --anim: 0.4s ease-out;
+    }
+
     body {
       margin: 0;
-      height: 100vh;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
       display: flex;
       justify-content: center;
       align-items: center;
-      background: url('https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1600&q=80') no-repeat center/cover;
-      font-family: Arial, Helvetica, sans-serif;
+      min-height: 100vh;
     }
 
-    .glass {
-      background: rgba(255, 255, 255, 0.15);
-      border-radius: 12px;
-      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 2rem;
-      width: 340px;
+    .container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+      width: 90%;
+      max-width: 1200px;
+      animation: fadeIn var(--anim);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      transition: transform var(--anim), box-shadow var(--anim);
+      animation: slideUp var(--anim) forwards;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
     }
 
     h2 {
       margin-top: 0;
-      color: #fff;
-      text-align: center;
-    }
-
-    label {
-      color: #fff;
-      margin-top: 0.5rem;
-      display: block;
+      color: var(--accent);
     }
 
     input,
     button {
       width: 100%;
-      padding: 0.5rem;
-      margin-top: 0.4rem;
+      padding: 0.8rem;
+      margin: 0.4rem 0;
       border: none;
-      border-radius: 4px;
+      border-radius: 6px;
+      font-size: 1rem;
     }
 
     input {
-      background: rgba(255, 255, 255, 0.8);
+      background: #3b3b55;
+      color: #fff;
     }
 
     button {
-      background: #4a90e2;
-      color: #fff;
+      background: var(--accent);
+      color: #111;
       cursor: pointer;
+      transition: background var(--anim);
     }
 
-    button:disabled {
-      background: #aaa;
+    button:hover {
+      background: #3da688;
     }
 
-    #status {
-      margin-top: 0.5rem;
-      font-size: 0.9rem;
-      color: #fffa;
-      text-align: center;
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--accent);
+      color: #111;
+      padding: 0.8rem 1.2rem;
+      border-radius: 8px;
+      opacity: 0;
+      transform: translateY(20px);
+      animation: toastIn .5s forwards;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0
+      }
+
+      to {
+        opacity: 1
+      }
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    @keyframes toastIn {
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
     }
   </style>
-  <!-- MQTT.js via CDN -->
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 </head>
 
 <body>
-  <div class="glass">
-    <h2>Student Details</h2>
-    <form id="studentForm">
-      <label for="name">Name</label>
-      <input type="text" id="name" required />
-      <label for="sid">Student ID</label>
-      <input type="text" id="sid" required />
-      <label for="email">Email</label>
-      <input type="email" id="email" required />
-      <button type="submit" id="submitBtn">Register (store data)</button>
-      <button type="button" id="enrollBtn">Enroll Fingerprint</button>
-    </form>
-    <div id="status"></div>
+
+  <div class="container">
+    <div class="card" style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+      <div><strong>Biometric Attendance</strong> — <span id="mqttStatus">⏳ Connecting MQTT…</span></div>
+      <div id="dbStatus">Supabase: Checking…</div>
+    </div>
+
+    <!-- Enroll Card -->
+    <div class="card">
+      <h2>Enroll Student</h2>
+      <input id="enrolName" placeholder="Full name">
+      <input id="enrolSID" placeholder="Student ID">
+      <input id="enrolEmail" placeholder="Email">
+      <button id="enrolBtn" onclick="sendEnroll()">Enroll</button>
+    </div>
+
+    <!-- Verify Card -->
+    <div class="card">
+      <h2>Verify Fingerprint</h2>
+      <button id="verifyBtn" onclick="sendVerify()">Start Verify</button>
+      <div id="verifyResult" style="margin-top:0.8rem;"></div>
+    </div>
+
+    <!-- Delete Card -->
+    <div class="card">
+      <h2>Delete Slot</h2>
+      <input id="delSlot" type="number" min="0" max="299" placeholder="Slot # (0-299)">
+      <button onclick="sendDelete()">Delete</button>
+    </div>
+
+    <!-- Supabase Table Card -->
+    <div class="card" style="grid-column: 1 / -1;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+        <h2 style="margin:0;">Supabase Records</h2>
+        <button style="width:auto; padding:0.4rem 1rem;" onclick="refreshRecords()">Refresh</button>
+      </div>
+      <div id="recordsList" style="margin-top:0.8rem; font-size:0.95rem; overflow-x:auto;">Loading…</div>
+    </div>
   </div>
 
-  <script src="script.js"></script>
+  <!-- MQTT library (creates global `mqtt` function) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <script>
+    /* -------------------------------------------------
+       Global state & Supabase config
+       ------------------------------------------------- */
+    const SUPABASE_URL = 'https://xxjkujrihaguooycpevx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NjE0ODAsImV4cCI6MjExMTMzNzQ4MH0.dgpCWnsAoI4YpxnNp2Hy0kW5MfM6klbRRFOpiAmWU2g';
+    let mqttClient;                 // will hold the single client instance
+
+    function supabaseHeaders(extra = {}) {
+      return {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        ...extra
+      };
+    }
+
+    async function supabaseUpsert(slot, name, sid, email) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/student_fingerprints`, {
+        method: 'POST',
+        headers: supabaseHeaders({ 'Prefer': 'return=minimal,resolution=merge-duplicates' }),
+        body: JSON.stringify({ slot, name, sid, email })
+      });
+      if (!res.ok) throw new Error(`Supabase POST ${res.status}: ${await res.text()}`);
+    }
+
+    async function supabaseGetBySlot(slot) {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/student_fingerprints?slot=eq.${encodeURIComponent(slot)}&select=name,sid`,
+        { headers: supabaseHeaders() }
+      );
+      if (!res.ok) throw new Error(`Supabase GET ${res.status}`);
+      const rows = await res.json();
+      return rows[0] || null;
+    }
+
+    async function supabaseDeleteBySlot(slot) {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/student_fingerprints?slot=eq.${encodeURIComponent(slot)}`,
+        { method: 'DELETE', headers: supabaseHeaders() }
+      );
+      if (!res.ok) throw new Error(`Supabase DELETE ${res.status}`);
+    }
+
+    async function refreshRecords() {
+      const box = document.getElementById('recordsList');
+      const dbStatus = document.getElementById('dbStatus');
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/student_fingerprints?select=slot,name,sid,email&order=slot.asc`,
+          { headers: supabaseHeaders() }
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        dbStatus.textContent = `Supabase: Connected ✅ (${rows.length} rows)`;
+        if (!rows.length) {
+          box.textContent = 'No records in Supabase yet.';
+          return;
+        }
+        box.innerHTML = `<table style="width:100%; border-collapse:collapse; text-align:left;">
+          <tr><th style="padding:6px; border-bottom:1px solid #444;">Slot</th><th style="padding:6px; border-bottom:1px solid #444;">Name</th><th style="padding:6px; border-bottom:1px solid #444;">SID</th><th style="padding:6px; border-bottom:1px solid #444;">Email</th></tr>
+          ${rows.map(r => `<tr><td style="padding:6px; border-bottom:1px solid #333;">${r.slot}</td><td style="padding:6px; border-bottom:1px solid #333;">${r.name || ''}</td><td style="padding:6px; border-bottom:1px solid #333;">${r.sid || ''}</td><td style="padding:6px; border-bottom:1px solid #333;">${r.email || ''}</td></tr>`).join('')}
+        </table>`;
+      } catch (err) {
+        dbStatus.textContent = `Supabase: Error ❌ (${err.message})`;
+        box.textContent = `Failed to load: ${err.message}`;
+      }
+    }
+
+    /* -------------------------------------------------
+       Toast helper
+       ------------------------------------------------- */
+    function showToast(txt) {
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = txt;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    /* -------------------------------------------------
+       Initialise MQTT – **Mosquitto test broker** (TLS)
+       ------------------------------------------------- */
+    function initMqtt() {
+      const clientId = 'web_' + Math.random().toString(16).substr(2, 8);
+
+      /* ----  <-- IMPORTANT: Mosquitto settings  ---- */
+      mqttClient = mqtt.connect({
+        hostname: 'test.mosquitto.org',   // public test broker
+        port: 8081,                       // TLS‑WebSocket port
+        path: '/',                        // Mosquitto uses the root path
+        clientId,
+        protocol: 'wss'                   // force secure WebSocket
+      });
+      /* ------------------------------------------- */
+
+      mqttClient.on('connect', () => {
+        console.log('✅ MQTT connected');
+        document.getElementById('mqttStatus').textContent = 'MQTT: Connected ✅';
+        mqttClient.subscribe('biometric/fingerprint/enrolled');
+        mqttClient.subscribe('biometric/fingerprint/verified');
+        mqttClient.subscribe('biometric/fingerprint/deleted');
+      });
+      mqttClient.on('error', err => {
+        console.error('❌ MQTT error', err);
+        document.getElementById('mqttStatus').textContent = 'MQTT: Error ❌';
+      });
+
+      // -------------------------------------------------
+      // Incoming messages handling
+      // -------------------------------------------------
+      mqttClient.on('message', async (topic, payload) => {
+        let msg;
+        try {
+          msg = JSON.parse(payload.toString());
+        } catch (e) {
+          return;
+        }
+
+        if (topic.endsWith('enrolled')) {
+          if (!msg.success) {
+            showToast('❌ Enroll failed');
+            return;
+          }
+          try {
+            await supabaseUpsert(msg.slot, msg.name, msg.sid, msg.email || '');
+            showToast(`✅ Enrolled ${msg.name} (slot ${msg.slot})`);
+            refreshRecords();
+          } catch (err) {
+            console.error(err);
+            showToast(`⚠️ Sensor OK (slot ${msg.slot}), Supabase err`);
+          }
+          return;
+        }
+
+        if (topic.endsWith('verified')) {
+          if (!msg.success) {
+            document.getElementById('verifyResult')
+              .innerHTML = `<strong>❌ No match</strong>`;
+            return;
+          }
+
+          let name = msg.name || '';
+          let sid = msg.sid || '';
+          if (msg.needLookup && msg.slot !== undefined) {
+            try {
+              const row = await supabaseGetBySlot(msg.slot);
+              if (row) {
+                name = row.name || '';
+                sid = row.sid || '';
+                mqttClient.publish(
+                  'biometric/fingerprint/command',
+                  JSON.stringify({ cmd: 'display', name, sid })
+                );
+              } else {
+                mqttClient.publish(
+                  'biometric/fingerprint/command',
+                  JSON.stringify({ cmd: 'display', name: `Slot ${msg.slot}`, sid: 'Not in DB' })
+                );
+              }
+            } catch (err) {
+              console.error(err);
+            }
+          }
+
+          const nameHtml = name ? `Name: ${name}<br>` : '';
+          const sidHtml = sid ? `ID: ${sid}<br>` : '';
+          const slotHtml = msg.slot !== undefined ? `Slot: ${msg.slot}<br>` : '';
+          document.getElementById('verifyResult')
+            .innerHTML = `<strong>✅ Verified</strong><br>${nameHtml}${sidHtml}${slotHtml}`;
+          return;
+        }
+
+        if (topic.endsWith('deleted')) {
+          if (!msg.success) {
+            showToast('❌ Delete failed on sensor');
+            return;
+          }
+          try {
+            await supabaseDeleteBySlot(msg.slot);
+            showToast(`🗑️ Deleted slot ${msg.slot}`);
+            refreshRecords();
+          } catch (err) {
+            console.error(err);
+            showToast(`⚠️ Sensor deleted slot ${msg.slot}, Supabase err`);
+          }
+        }
+      });
+    }
+
+    /* -------------------------------------------------
+       UI actions – called by the buttons
+       ------------------------------------------------- */
+    function ensureMqttConnected() {
+      if (!mqttClient || !mqttClient.connected) {
+        showToast('⏳ MQTT connecting… try again in a moment');
+        return false;
+      }
+      return true;
+    }
+
+    function sendEnroll() {
+      if (!ensureMqttConnected()) return;
+
+      const name = document.getElementById('enrolName').value.trim();
+      const sid = document.getElementById('enrolSID').value.trim();
+      const email = document.getElementById('enrolEmail').value.trim();
+
+      if (!name || !sid || !email) {
+        alert('Please fill name, ID and email');
+        return;
+      }
+
+      const payload = JSON.stringify({ cmd: 'enroll', name, sid, email });
+      mqttClient.publish('biometric/fingerprint/command', payload);
+      showToast('⏳ Enroll sent – place finger on sensor');
+
+      document.getElementById('enrolName').value = '';
+      document.getElementById('enrolSID').value = '';
+      document.getElementById('enrolEmail').value = '';
+    }
+
+    function sendVerify() {
+      if (!ensureMqttConnected()) return;
+
+      const payload = JSON.stringify({ cmd: 'verify' });
+      mqttClient.publish('biometric/fingerprint/command', payload);
+      document.getElementById('verifyResult')
+        .innerHTML = '⏳ Waiting for finger…';
+    }
+
+    function sendDelete() {
+      if (!ensureMqttConnected()) return;
+
+      const slot = parseInt(document.getElementById('delSlot').value, 10);
+      if (isNaN(slot) || slot < 0 || slot > 299) {
+        alert('Invalid slot number (0–299)');
+        return;
+      }
+      const payload = JSON.stringify({ cmd: 'delete', slot });
+      mqttClient.publish('biometric/fingerprint/command', payload);
+      showToast(`⏳ Deleting slot ${slot}…`);
+    }
+
+    /* -------------------------------------------------
+       Start the MQTT client when the page loads
+       ------------------------------------------------- */
+    window.addEventListener('load', () => {
+      initMqtt();
+      refreshRecords();
+    });
+  </script>
 </body>
 
 </html>
