@@ -1,556 +1,522 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <title>Biometric Attendance</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    :root {
-      --bg-base: #0b1020;
-      --glass-bg: rgba(255, 255, 255, 0.08);
-      --glass-bg-hover: rgba(255, 255, 255, 0.12);
-      --glass-border: rgba(255, 255, 255, 0.22);
-      --glass-highlight: rgba(255, 255, 255, 0.32);
-      --text: #f4f7fb;
-      --muted: rgba(244, 247, 251, 0.68);
-      --radius: 22px;
-      --anim: 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 2rem 1rem;
-      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
-      background-color: var(--bg-base);
-      background-image:
-        radial-gradient(circle at 15% 20%, rgba(120, 160, 255, 0.28) 0%, transparent 45%),
-        radial-gradient(circle at 85% 25%, rgba(185, 140, 255, 0.22) 0%, transparent 45%),
-        radial-gradient(circle at 50% 88%, rgba(100, 200, 235, 0.18) 0%, transparent 50%);
-      background-attachment: fixed;
-      color: var(--text);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-    }
-
-    .container {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 1.35rem;
-      width: 100%;
-      max-width: 1120px;
-      animation: fadeIn var(--anim);
-    }
-
-    .card {
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius);
-      padding: 1.6rem;
-      box-shadow:
-        inset 0 1px 0 var(--glass-highlight),
-        0 20px 45px rgba(0, 0, 0, 0.38);
-      transition: transform var(--anim), box-shadow var(--anim), background var(--anim);
-      animation: slideUp var(--anim) forwards;
-    }
-
-    .card:hover {
-      transform: translateY(-3px);
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.4),
-        0 26px 55px rgba(0, 0, 0, 0.45);
-    }
-
-    .topbar {
-      grid-column: 1 / -1;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      padding: 1rem 1.5rem;
-    }
-
-    .topbar-status {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    .topbar-status > span {
-      padding: 0.32rem 0.75rem;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    h2 {
-      margin-top: 0;
-      margin-bottom: 1rem;
-      font-size: 1.18rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: #ffffff;
-    }
-
-    input,
-    button {
-      width: 100%;
-      padding: 0.82rem 1rem;
-      margin: 0.42rem 0;
-      border-radius: 12px;
-      font-size: 0.96rem;
-    }
-
-    input {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #fff;
-      outline: none;
-      transition: border-color var(--anim), background var(--anim);
-    }
-
-    input::placeholder {
-      color: rgba(255, 255, 255, 0.45);
-    }
-
-    input:focus {
-      background: rgba(255, 255, 255, 0.11);
-      border-color: rgba(255, 255, 255, 0.45);
-    }
-
-    button {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.5);
-      color: #0e1320;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-      transition: background var(--anim), transform 0.12s ease, box-shadow var(--anim);
-    }
-
-    button:hover {
-      background: #ffffff;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
-    }
-
-    button:active {
-      transform: scale(0.985);
-    }
-
-    .btn-secondary {
-      width: auto;
-      padding: 0.5rem 1.05rem;
-      margin: 0;
-      background: rgba(255, 255, 255, 0.12);
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
-    }
-
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.22);
-      color: #fff;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 22px;
-      right: 22px;
-      background: rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      color: #ffffff;
-      font-weight: 500;
-      padding: 0.85rem 1.25rem;
-      border-radius: 14px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-      opacity: 0;
-      transform: translateY(20px);
-      animation: toastIn .35s forwards;
-    }
-
-    @keyframes fadeIn {
-      from {
-        opacity: 0
-      }
-
-      to {
-        opacity: 1
-      }
-    }
-
-    @keyframes slideUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px)
-      }
-
-      to {
-        opacity: 1;
-        transform: none
-      }
-    }
-
-    @keyframes toastIn {
-      to {
-        opacity: 1;
-        transform: translateY(0)
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bio Vault – ESP32 &amp; Supabase Attendance</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#070b14; --panel:#0e1424; --panel2:#0a0f1c; --line:#1c2640; --text:#eef2fb; --muted:#8a96b2;
+  --green:#34d399; --red:#f0707f; --blue:#38bdf8; --grad:linear-gradient(135deg,#0ea5e9,#10b981);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;padding:24px;min-height:100vh}
+.wrap{max-width:1040px;margin:0 auto;display:grid;gap:24px;padding-bottom:80px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:28px}
+.topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:18px 24px}
+.status-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--muted)}
+.status-pill{background:var(--panel2);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--green);background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.35);padding:6px 14px;border-radius:999px}
+h1,h2{font-weight:800;letter-spacing:-.02em;margin:14px 0 6px}
+h2{font-size:28px}
+h3{font-size:18px;font-weight:700;margin-bottom:10px}
+.sub{color:var(--muted);font-size:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:20px}
+.subcard{background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px}
+input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:12px 14px;font:inherit;font-size:14px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{background:var(--grad);color:#04121a;border:0;border-radius:14px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;width:100%}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line);padding:8px 14px;font-size:13px;width:auto}
+.btn.danger{background:rgba(240,112,127,.14);color:var(--red);border:1px solid rgba(240,112,127,.35)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}
+.stat{border:1px solid var(--line);background:var(--panel2);border-radius:20px;padding:18px}
+.stat span{font-size:13px;color:var(--muted);font-weight:500}.stat b{display:block;font-size:30px;margin-top:6px}
+.stat.p{border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.06)}.stat.p span,.stat.p b{color:var(--green)}
+.stat.b{border-color:rgba(56,189,248,.3);background:rgba(56,189,248,.06)}.stat.b span,.stat.b b{color:var(--blue)}
+.tablebox{border:1px solid var(--line);border-radius:20px;overflow-x:auto;background:var(--panel2)}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{text-align:left;font-size:12px;letter-spacing:.06em;color:var(--muted);padding:16px 18px;font-weight:600}
+td{padding:14px 18px;border-top:1px solid var(--line);font-size:14px}
+td small{display:block;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px;margin-top:3px}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--blue);background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.25);padding:4px 9px;border-radius:8px;display:inline-block}
+.pill{font-size:11px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid;display:inline-block}
+.pill.P{color:var(--green);background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35)}
+.pill.A{color:var(--muted);background:rgba(138,150,178,.1);border-color:rgba(138,150,178,.3)}
+.hidden{display:none !important}
+.toast{position:fixed;left:20px;bottom:20px;background:var(--panel);border:1px solid var(--green);color:var(--text);padding:12px 16px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.45);z-index:999}
+/* chatbot */
+#chat{position:fixed;right:20px;bottom:20px;width:min(390px,calc(100vw - 40px));height:min(560px,calc(100vh - 40px));background:var(--panel);border:1px solid #1f6f7a;border-radius:26px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:900}
+#chat.min{height:auto}#chat.min .body,#chat.min .chips,#chat.min .input{display:none}
+.head{background:var(--grad);padding:16px 18px;display:flex;align-items:center;gap:12px;color:#04121a}
+.ico{width:40px;height:40px;border-radius:12px;background:rgba(0,0,0,.18);display:grid;place-items:center;font-size:20px}
+.head b{display:block;font-size:15px}.head small{font-size:12px;opacity:.85}
+.head button{margin-left:auto;background:none;border:0;color:#04121a;font-size:22px;cursor:pointer}
+.body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:#0b1120}
+.msg{max-width:88%;padding:11px 15px;border-radius:18px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.msg.bot{background:#161e33;border:1px solid var(--line);align-self:flex-start}
+.msg.me{background:var(--grad);color:#04121a;font-weight:500;align-self:flex-end}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.chip{font:inherit;font-size:12px;color:var(--blue);background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);border-radius:999px;padding:6px 11px;cursor:pointer}
+.chip.g{color:var(--green);background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35)}
+.input{display:flex;gap:10px;padding:12px 14px 14px;border-top:1px solid var(--line)}
+.input input{flex:1;border-radius:16px}
+.send{width:46px;border:0;border-radius:14px;background:var(--grad);cursor:pointer;font-size:18px;color:#04121a}
+@media(max-width:640px){.stats{grid-template-columns:1fr}.card{padding:20px}h2{font-size:24px}}
+</style>
 </head>
-
 <body>
+<div class="wrap">
 
-  <div class="container">
-    <div class="card topbar">
-      <div class="topbar-status">
-        <strong style="color:var(--text); font-size:1.05rem;">Biometric Attendance</strong>
-        <span id="mqttStatus">⏳ Connecting MQTT…</span>
-        <span id="dbStatus">Supabase: Checking…</span>
-      </div>
-      <div class="topbar-actions">
-        <button id="toggleRecordsBtn" class="btn-secondary" onclick="toggleRecordsSection()">Supabase Records</button>
-      </div>
+  <!-- Top Bar -->
+  <section class="card topbar">
+    <div class="status-row">
+      <strong style="font-size:16px;color:var(--text);">Bio Vault</strong>
+      <span class="status-pill" id="mqttStatus">⏳ Connecting MQTT…</span>
+      <span class="status-pill" id="dbStatus">Supabase: Checking…</span>
     </div>
+    <button class="btn ghost" id="toggleRecordsBtn" onclick="toggleRecordsSection()">Supabase Records</button>
+  </section>
 
-    <!-- Main Front Screen Cards -->
-    <div id="mainSection" style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:1.25rem;">
+  <!-- 1. Main ESP32 Controls (Front Screen) -->
+  <section class="card" id="mainSection">
+    <span class="tag">1. ESP32 Fingerprint Terminal</span>
+    <h2>Enroll, Verify &amp; Manage</h2>
+    <p class="sub">Commands trigger your ESP32 sensor immediately over MQTT and sync student records with Supabase.</p>
+
+    <div class="grid3">
       <!-- Enroll Card -->
-      <div class="card">
-        <h2>Enroll Student</h2>
+      <div class="subcard">
+        <h3>Enroll Student</h3>
         <input id="enrolName" placeholder="Full name">
-        <input id="enrolSID" placeholder="Student ID">
+        <input id="enrolSID" placeholder="Student ID (e.g. 4VV25EE)">
         <input id="enrolEmail" placeholder="Email">
-        <button id="enrolBtn" onclick="sendEnroll()">Enroll</button>
+        <button class="btn" id="enrolBtn" onclick="sendEnroll()">Enroll</button>
       </div>
 
       <!-- Verify Card -->
-      <div class="card">
-        <h2>Verify Fingerprint</h2>
-        <button id="verifyBtn" onclick="sendVerify()">Start Verify</button>
-        <div id="verifyResult" style="margin-top:0.8rem;"></div>
+      <div class="subcard">
+        <h3>Verify Fingerprint</h3>
+        <p class="sub">Scan a finger on the sensor to look up the student in Supabase and show it on the OLED.</p>
+        <button class="btn" id="verifyBtn" onclick="sendVerify()">Start Verify</button>
+        <div id="verifyResult" class="sub" style="margin-top:6px;min-height:44px;"></div>
       </div>
 
       <!-- Delete Card -->
-      <div class="card">
-        <h2>Delete Slot</h2>
-        <input id="delSlot" type="number" min="0" max="299" placeholder="Slot # (0-299)">
-        <button onclick="sendDelete()">Delete</button>
+      <div class="subcard">
+        <h3>Delete Slot</h3>
+        <p class="sub">Remove a fingerprint template (0–299) from both the sensor and Supabase.</p>
+        <input id="delSlot" type="number" min="0" max="299" placeholder="Slot # (0–299)">
+        <button class="btn danger" onclick="sendDelete()">Delete</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Separate Supabase Records Section -->
+  <section class="card hidden" id="recordsSection">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <span class="tag">2. Supabase Attendance Storage</span>
+        <h2>Student Fingerprint Register</h2>
+        <p class="sub">Live records synced from Supabase (<span class="mono">student_fingerprints</span>)</p>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn ghost" onclick="refreshRecords()">Refresh</button>
+        <button class="btn ghost" onclick="toggleRecordsSection(false)">← Back</button>
       </div>
     </div>
 
-    <!-- Separate Supabase Records Section (hidden on front screen) -->
-    <div id="recordsSection" class="card hidden" style="grid-column: 1 / -1;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
-        <h2 style="margin:0;">Supabase Records</h2>
-        <div style="display:flex; gap:0.5rem;">
-          <button class="btn-secondary" onclick="refreshRecords()">Refresh</button>
-          <button class="btn-secondary" onclick="toggleRecordsSection(false)">← Back</button>
-        </div>
-      </div>
-      <div id="recordsList" style="margin-top:1rem; font-size:0.95rem; overflow-x:auto;">Loading…</div>
+    <div class="stats">
+      <div class="stat"><span>Total Enrolled</span><b id="sTotal">0</b></div>
+      <div class="stat p"><span>Verified Today</span><b id="sPresent">0</b></div>
+      <div class="stat b"><span>Available Slots</span><b id="sFree">300</b></div>
     </div>
+
+    <div class="tablebox">
+      <table>
+        <thead>
+          <tr><th>SLOT</th><th>STUDENT &amp; ID</th><th>EMAIL</th><th>VERIFIED TODAY</th><th>ACTION</th></tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="5" style="color:var(--muted);">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- 3. Chatbot -->
+<aside id="chat" class="min" aria-label="Bio Vault AI">
+  <div class="head">
+    <div class="ico">🤖</div>
+    <div><b>Bio Vault AI</b><small id="modeLabel">Supabase lookup + AI</small></div>
+    <button id="minBtn" aria-label="Minimize">–</button>
   </div>
+  <div class="body" id="log"></div>
+  <div class="chips">
+    <button class="chip" data-q="How many students are enrolled?">How many enrolled?</button>
+    <button class="chip" data-q="List all students">List all students</button>
+    <button class="chip g" data-q="Who was verified today?">Who verified today?</button>
+    <button class="chip" data-q="Check slot 0">Check slot 0</button>
+  </div>
+  <div class="input">
+    <input id="q" placeholder="Ask about any student, ID, slot, or email…" autocomplete="off">
+    <button class="send" id="send" aria-label="Send">➤</button>
+  </div>
+</aside>
 
-  <!-- MQTT library (creates global `mqtt` function) -->
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+/* ============ CONFIG ============ */
+const SUPABASE_URL = 'https://xxjkujrihaguooycpevx.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NjE0ODAsImV4cCI6MjExMTMzNzQ4MH0.dgpCWnsAoI4YpxnNp2Hy0kW5MfM6klbRRFOpiAmWU2g';
+const AI = {
+  enabled: true,
+  endpoint: 'https://text.pollinations.ai/openai',
+  model: 'openai',
+  apiKey: ''
+};
 
-  <script>
-    /* -------------------------------------------------
-       Global state & Supabase config
-       ------------------------------------------------- */
-    const SUPABASE_URL = 'https://xxjkujrihaguooycpevx.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4amt1anJpaGFndW9veWNwZXZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NjE0ODAsImV4cCI6MjExMTMzNzQ4MH0.dgpCWnsAoI4YpxnNp2Hy0kW5MfM6klbRRFOpiAmWU2g';
-    let mqttClient;                 // will hold the single client instance
+let mqttClient;
+let dbRows = [];
+const verifiedToday = new Map(); // slot -> time string
+const $ = id => document.getElementById(id);
 
-    function supabaseHeaders(extra = {}) {
-      return {
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-        ...extra
-      };
-    }
+function showToast(txt) {
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = txt;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
 
-    async function supabaseUpsert(slot, name, sid, email) {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/student_fingerprints`, {
-        method: 'POST',
-        headers: supabaseHeaders({ 'Prefer': 'return=minimal,resolution=merge-duplicates' }),
-        body: JSON.stringify({ slot, name, sid, email })
-      });
-      if (!res.ok) throw new Error(`Supabase POST ${res.status}: ${await res.text()}`);
-    }
+/* ============ SUPABASE HELPERS ============ */
+function supabaseHeaders(extra = {}) {
+  return {
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+    'Content-Type': 'application/json',
+    ...extra
+  };
+}
 
-    async function supabaseGetBySlot(slot) {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/student_fingerprints?slot=eq.${encodeURIComponent(slot)}&select=name,sid`,
-        { headers: supabaseHeaders() }
-      );
-      if (!res.ok) throw new Error(`Supabase GET ${res.status}`);
-      const rows = await res.json();
-      return rows[0] || null;
-    }
+async function supabaseUpsert(slot, name, sid, email) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/student_fingerprints`, {
+    method: 'POST',
+    headers: supabaseHeaders({ 'Prefer': 'return=minimal,resolution=merge-duplicates' }),
+    body: JSON.stringify({ slot, name, sid, email })
+  });
+  if (!res.ok) throw new Error(`Supabase POST ${res.status}: ${await res.text()}`);
+}
 
-    async function supabaseDeleteBySlot(slot) {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/student_fingerprints?slot=eq.${encodeURIComponent(slot)}`,
-        { method: 'DELETE', headers: supabaseHeaders() }
-      );
-      if (!res.ok) throw new Error(`Supabase DELETE ${res.status}`);
-    }
+async function supabaseGetBySlot(slot) {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/student_fingerprints?slot=eq.${encodeURIComponent(slot)}&select=name,sid,email`,
+    { headers: supabaseHeaders() }
+  );
+  if (!res.ok) throw new Error(`Supabase GET ${res.status}`);
+  const rows = await res.json();
+  return rows[0] || null;
+}
 
-    async function refreshRecords() {
-      const box = document.getElementById('recordsList');
-      const dbStatus = document.getElementById('dbStatus');
+async function supabaseDeleteBySlot(slot) {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/student_fingerprints?slot=eq.${encodeURIComponent(slot)}`,
+    { method: 'DELETE', headers: supabaseHeaders() }
+  );
+  if (!res.ok) throw new Error(`Supabase DELETE ${res.status}`);
+}
+
+async function refreshRecords() {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/student_fingerprints?select=slot,name,sid,email,created_at&order=slot.asc`,
+      { headers: supabaseHeaders() }
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    dbRows = await res.json();
+    $('dbStatus').textContent = `Supabase: Connected ✅ (${dbRows.length} rows)`;
+    renderTable();
+  } catch (err) {
+    $('dbStatus').textContent = `Supabase: Error ❌ (${err.message})`;
+    $('rows').innerHTML = `<tr><td colspan="5" style="color:var(--red);">Failed to load: ${err.message}</td></tr>`;
+  }
+}
+
+function renderTable() {
+  const tbody = $('rows');
+  $('sTotal').textContent = dbRows.length;
+  $('sPresent').textContent = verifiedToday.size;
+  $('sFree').textContent = Math.max(0, 300 - dbRows.length);
+
+  if (!dbRows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No student records in Supabase yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = '';
+  dbRows.forEach(r => {
+    const vTime = verifiedToday.get(r.slot);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="mono">Slot ${r.slot}</span></td>
+      <td><strong></strong><small></small></td>
+      <td></td>
+      <td><span class="pill ${vTime ? 'P' : 'A'}">${vTime ? '● ' + vTime : 'Not yet'}</span></td>
+      <td><button class="btn ghost" style="color:var(--red);">Delete</button></td>`;
+    const tds = tr.querySelectorAll('td');
+    tds[1].querySelector('strong').textContent = r.name || '—';
+    tds[1].querySelector('small').textContent = r.sid || '—';
+    tds[2].textContent = r.email || '—';
+    tds[4].querySelector('button').onclick = () => {
+      $('delSlot').value = r.slot;
+      sendDelete();
+    };
+    tbody.appendChild(tr);
+  });
+}
+
+function toggleRecordsSection(forceOpen) {
+  const mainSec = $('mainSection');
+  const recSec = $('recordsSection');
+  const btn = $('toggleRecordsBtn');
+  const showRecords = typeof forceOpen === 'boolean'
+    ? forceOpen
+    : recSec.classList.contains('hidden');
+
+  recSec.classList.toggle('hidden', !showRecords);
+  mainSec.classList.toggle('hidden', showRecords);
+  btn.textContent = showRecords ? '← Back to Controls' : 'Supabase Records';
+  if (showRecords) refreshRecords();
+}
+
+/* ============ MQTT ============ */
+function initMqtt() {
+  const clientId = 'web_' + Math.random().toString(16).substr(2, 8);
+  const brokerUrl = location.protocol === 'https:'
+    ? 'wss://broker.hivemq.com:8884/mqtt'
+    : 'ws://broker.hivemq.com:8000/mqtt';
+
+  mqttClient = mqtt.connect(brokerUrl, {
+    clientId,
+    reconnectPeriod: 3000,
+    connectTimeout: 20000
+  });
+
+  mqttClient.on('connect', () => {
+    $('mqttStatus').textContent = 'MQTT: Connected ✅';
+    mqttClient.subscribe('biometric/fingerprint/enrolled');
+    mqttClient.subscribe('biometric/fingerprint/verified');
+    mqttClient.subscribe('biometric/fingerprint/deleted');
+  });
+  mqttClient.on('reconnect', () => { $('mqttStatus').textContent = '⏳ Reconnecting MQTT…'; });
+  mqttClient.on('offline', () => { $('mqttStatus').textContent = 'MQTT: Offline ⚠️'; });
+  mqttClient.on('error', err => {
+    console.error('❌ MQTT error', err);
+    $('mqttStatus').textContent = 'MQTT: Error ❌';
+  });
+
+  mqttClient.on('message', async (topic, payload) => {
+    let msg;
+    try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+
+    if (topic.endsWith('enrolled')) {
+      if (!msg.success) { showToast('❌ Enroll failed'); return; }
       try {
-        const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/student_fingerprints?select=slot,name,sid,email&order=slot.asc`,
-          { headers: supabaseHeaders() }
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const rows = await res.json();
-        dbStatus.textContent = `Supabase: Connected ✅ (${rows.length} rows)`;
-        if (!rows.length) {
-          box.textContent = 'No records in Supabase yet.';
-          return;
-        }
-        box.innerHTML = `<table style="width:100%; border-collapse:collapse; text-align:left;">
-          <tr><th style="padding:6px; border-bottom:1px solid #444;">Slot</th><th style="padding:6px; border-bottom:1px solid #444;">Name</th><th style="padding:6px; border-bottom:1px solid #444;">SID</th><th style="padding:6px; border-bottom:1px solid #444;">Email</th></tr>
-          ${rows.map(r => `<tr><td style="padding:6px; border-bottom:1px solid #333;">${r.slot}</td><td style="padding:6px; border-bottom:1px solid #333;">${r.name || ''}</td><td style="padding:6px; border-bottom:1px solid #333;">${r.sid || ''}</td><td style="padding:6px; border-bottom:1px solid #333;">${r.email || ''}</td></tr>`).join('')}
-        </table>`;
+        await supabaseUpsert(msg.slot, msg.name, msg.sid, msg.email || '');
+        showToast(`✅ Enrolled ${msg.name} (slot ${msg.slot})`);
+        await refreshRecords();
       } catch (err) {
-        dbStatus.textContent = `Supabase: Error ❌ (${err.message})`;
-        box.textContent = `Failed to load: ${err.message}`;
+        console.error(err);
+        showToast(`⚠️ Sensor OK (slot ${msg.slot}), Supabase err`);
       }
+      return;
     }
 
-    /* -------------------------------------------------
-       Toast helper
-       ------------------------------------------------- */
-    function showToast(txt) {
-      const toast = document.createElement('div');
-      toast.className = 'toast';
-      toast.textContent = txt;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
-    }
-
-    /* -------------------------------------------------
-       Initialise MQTT – **Mosquitto test broker** (TLS)
-       ------------------------------------------------- */
-    function initMqtt() {
-      const clientId = 'web_' + Math.random().toString(16).substr(2, 8);
-      const brokerUrl = location.protocol === 'https:'
-        ? 'wss://broker.hivemq.com:8884/mqtt'
-        : 'ws://broker.hivemq.com:8000/mqtt';
-
-      mqttClient = mqtt.connect(brokerUrl, {
-        clientId,
-        reconnectPeriod: 3000,
-        connectTimeout: 20000
-      });
-
-      mqttClient.on('connect', () => {
-        console.log('✅ MQTT connected');
-        document.getElementById('mqttStatus').textContent = 'MQTT: Connected ✅';
-        mqttClient.subscribe('biometric/fingerprint/enrolled');
-        mqttClient.subscribe('biometric/fingerprint/verified');
-        mqttClient.subscribe('biometric/fingerprint/deleted');
-      });
-      mqttClient.on('reconnect', () => {
-        document.getElementById('mqttStatus').textContent = '⏳ Reconnecting MQTT…';
-      });
-      mqttClient.on('offline', () => {
-        document.getElementById('mqttStatus').textContent = 'MQTT: Offline ⚠️';
-      });
-      mqttClient.on('error', err => {
-        console.error('❌ MQTT error', err);
-        document.getElementById('mqttStatus').textContent = 'MQTT: Error ❌';
-      });
-
-      // -------------------------------------------------
-      // Incoming messages handling
-      // -------------------------------------------------
-      mqttClient.on('message', async (topic, payload) => {
-        let msg;
+    if (topic.endsWith('verified')) {
+      if (!msg.success) {
+        $('verifyResult').innerHTML = '<strong>❌ No match</strong>';
+        return;
+      }
+      let name = msg.name || '';
+      let sid = msg.sid || '';
+      if (msg.needLookup && msg.slot !== undefined) {
         try {
-          msg = JSON.parse(payload.toString());
-        } catch (e) {
-          return;
-        }
-
-        if (topic.endsWith('enrolled')) {
-          if (!msg.success) {
-            showToast('❌ Enroll failed');
-            return;
+          const row = await supabaseGetBySlot(msg.slot);
+          if (row) {
+            name = row.name || '';
+            sid = row.sid || '';
+            mqttClient.publish('biometric/fingerprint/command', JSON.stringify({ cmd: 'display', name, sid }));
+          } else {
+            mqttClient.publish('biometric/fingerprint/command', JSON.stringify({ cmd: 'display', name: `Slot ${msg.slot}`, sid: 'Not in DB' }));
           }
-          try {
-            await supabaseUpsert(msg.slot, msg.name, msg.sid, msg.email || '');
-            showToast(`✅ Enrolled ${msg.name} (slot ${msg.slot})`);
-            refreshRecords();
-          } catch (err) {
-            console.error(err);
-            showToast(`⚠️ Sensor OK (slot ${msg.slot}), Supabase err`);
-          }
-          return;
-        }
-
-        if (topic.endsWith('verified')) {
-          if (!msg.success) {
-            document.getElementById('verifyResult')
-              .innerHTML = `<strong>❌ No match</strong>`;
-            return;
-          }
-
-          let name = msg.name || '';
-          let sid = msg.sid || '';
-          if (msg.needLookup && msg.slot !== undefined) {
-            try {
-              const row = await supabaseGetBySlot(msg.slot);
-              if (row) {
-                name = row.name || '';
-                sid = row.sid || '';
-                mqttClient.publish(
-                  'biometric/fingerprint/command',
-                  JSON.stringify({ cmd: 'display', name, sid })
-                );
-              } else {
-                mqttClient.publish(
-                  'biometric/fingerprint/command',
-                  JSON.stringify({ cmd: 'display', name: `Slot ${msg.slot}`, sid: 'Not in DB' })
-                );
-              }
-            } catch (err) {
-              console.error(err);
-            }
-          }
-
-          const nameHtml = name ? `Name: ${name}<br>` : '';
-          const sidHtml = sid ? `ID: ${sid}<br>` : '';
-          const slotHtml = msg.slot !== undefined ? `Slot: ${msg.slot}<br>` : '';
-          document.getElementById('verifyResult')
-            .innerHTML = `<strong>✅ Verified</strong><br>${nameHtml}${sidHtml}${slotHtml}`;
-          return;
-        }
-
-        if (topic.endsWith('deleted')) {
-          if (!msg.success) {
-            showToast('❌ Delete failed on sensor');
-            return;
-          }
-          try {
-            await supabaseDeleteBySlot(msg.slot);
-            showToast(`🗑️ Deleted slot ${msg.slot}`);
-            refreshRecords();
-          } catch (err) {
-            console.error(err);
-            showToast(`⚠️ Sensor deleted slot ${msg.slot}, Supabase err`);
-          }
-        }
-      });
-    }
-
-    /* -------------------------------------------------
-       UI actions – called by the buttons
-       ------------------------------------------------- */
-    function ensureMqttConnected() {
-      if (!mqttClient || !mqttClient.connected) {
-        showToast('⏳ MQTT connecting… try again in a moment');
-        return false;
+        } catch (err) { console.error(err); }
       }
-      return true;
-    }
-
-    function sendEnroll() {
-      if (!ensureMqttConnected()) return;
-
-      const name = document.getElementById('enrolName').value.trim();
-      const sid = document.getElementById('enrolSID').value.trim();
-      const email = document.getElementById('enrolEmail').value.trim();
-
-      if (!name || !sid || !email) {
-        alert('Please fill name, ID and email');
-        return;
+      if (msg.slot !== undefined) {
+        const t = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }).toUpperCase();
+        verifiedToday.set(msg.slot, t);
+        renderTable();
       }
-
-      const payload = JSON.stringify({ cmd: 'enroll', name, sid, email });
-      mqttClient.publish('biometric/fingerprint/command', payload);
-      showToast('⏳ Enroll sent – place finger on sensor');
-
-      document.getElementById('enrolName').value = '';
-      document.getElementById('enrolSID').value = '';
-      document.getElementById('enrolEmail').value = '';
+      const nameHtml = name ? `Name: <strong>${name}</strong><br>` : '';
+      const sidHtml = sid ? `ID: ${sid}<br>` : '';
+      const slotHtml = msg.slot !== undefined ? `Slot: ${msg.slot}` : '';
+      $('verifyResult').innerHTML = `<span style="color:var(--green);font-weight:700;">✅ Verified</span><br>${nameHtml}${sidHtml}${slotHtml}`;
+      return;
     }
 
-    function sendVerify() {
-      if (!ensureMqttConnected()) return;
-
-      const payload = JSON.stringify({ cmd: 'verify' });
-      mqttClient.publish('biometric/fingerprint/command', payload);
-      document.getElementById('verifyResult')
-        .innerHTML = '⏳ Waiting for finger…';
-    }
-
-    function sendDelete() {
-      if (!ensureMqttConnected()) return;
-
-      const slot = parseInt(document.getElementById('delSlot').value, 10);
-      if (isNaN(slot) || slot < 0 || slot > 299) {
-        alert('Invalid slot number (0–299)');
-        return;
+    if (topic.endsWith('deleted')) {
+      if (!msg.success) { showToast('❌ Delete failed on sensor'); return; }
+      try {
+        await supabaseDeleteBySlot(msg.slot);
+        verifiedToday.delete(msg.slot);
+        showToast(`🗑️ Deleted slot ${msg.slot}`);
+        await refreshRecords();
+      } catch (err) {
+        console.error(err);
+        showToast(`⚠️ Sensor deleted slot ${msg.slot}, Supabase err`);
       }
-      const payload = JSON.stringify({ cmd: 'delete', slot });
-      mqttClient.publish('biometric/fingerprint/command', payload);
-      showToast(`⏳ Deleting slot ${slot}…`);
     }
+  });
+}
 
-    function toggleRecordsSection(forceOpen) {
-      const mainSec = document.getElementById('mainSection');
-      const recSec = document.getElementById('recordsSection');
-      const btn = document.getElementById('toggleRecordsBtn');
-      const showRecords = typeof forceOpen === 'boolean'
-        ? forceOpen
-        : recSec.classList.contains('hidden');
+/* ============ BUTTON ACTIONS ============ */
+function ensureMqttConnected() {
+  if (!mqttClient || !mqttClient.connected) {
+    showToast('⏳ MQTT connecting… try again in a moment');
+    return false;
+  }
+  return true;
+}
 
-      recSec.classList.toggle('hidden', !showRecords);
-      mainSec.classList.toggle('hidden', showRecords);
-      btn.textContent = showRecords ? '← Back to Controls' : 'Supabase Records';
-      if (showRecords) refreshRecords();
-    }
+function sendEnroll() {
+  if (!ensureMqttConnected()) return;
+  const name = $('enrolName').value.trim();
+  const sid = $('enrolSID').value.trim();
+  const email = $('enrolEmail').value.trim();
+  if (!name || !sid || !email) { alert('Please fill name, ID and email'); return; }
 
-    /* -------------------------------------------------
-       Start the MQTT client when the page loads
-       ------------------------------------------------- */
-    window.addEventListener('load', () => {
-      initMqtt();
-      refreshRecords();
-    });
-  </script>
+  mqttClient.publish('biometric/fingerprint/command', JSON.stringify({ cmd: 'enroll', name, sid, email }));
+  showToast('⏳ Enroll sent – place finger on sensor');
+  $('enrolName').value = '';
+  $('enrolSID').value = '';
+  $('enrolEmail').value = '';
+}
+
+function sendVerify() {
+  if (!ensureMqttConnected()) return;
+  mqttClient.publish('biometric/fingerprint/command', JSON.stringify({ cmd: 'verify' }));
+  $('verifyResult').innerHTML = '⏳ Waiting for finger…';
+}
+
+function sendDelete() {
+  if (!ensureMqttConnected()) return;
+  const slot = parseInt($('delSlot').value, 10);
+  if (isNaN(slot) || slot < 0 || slot > 299) { alert('Invalid slot number (0–299)'); return; }
+  mqttClient.publish('biometric/fingerprint/command', JSON.stringify({ cmd: 'delete', slot }));
+  showToast(`⏳ Deleting slot ${slot}…`);
+}
+
+/* ============ CHATBOT (Supabase-backed) ============ */
+const log = $('log');
+function say(text, who) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+say('Hi! Ask me about any enrolled student by name, ID, slot, or email—I check your live Supabase database.', 'bot');
+
+function formatStudent(s) {
+  const v = verifiedToday.get(s.slot);
+  return `${s.name || 'Unknown'} (ID: ${s.sid || '—'})\nSlot: ${s.slot} | Email: ${s.email || '—'}\nVerified today: ${v ? 'Yes at ' + v : 'Not yet'}`;
+}
+
+function localAnswer(q) {
+  const l = q.toLowerCase();
+  if (!dbRows.length) return 'The Supabase student_fingerprints table currently has 0 enrolled students.';
+
+  if (/how many|total|count/.test(l)) {
+    return `There are ${dbRows.length} enrolled students in Supabase (${verifiedToday.size} verified today, ${Math.max(0, 300 - dbRows.length)} slots free).`;
+  }
+  if (/list all|all students|everyone|show students/.test(l)) {
+    return `Enrolled students (${dbRows.length}):\n` + dbRows.map(s => `• Slot ${s.slot}: ${s.name} (${s.sid})`).join('\n');
+  }
+  if (/who.*verified|verified.*today|present/.test(l) && !/is\s+/.test(l)) {
+    const v = dbRows.filter(s => verifiedToday.has(s.slot));
+    return v.length
+      ? `Verified today (${v.length}):\n` + v.map(s => `• ${s.name} (${s.sid}) at ${verifiedToday.get(s.slot)}`).join('\n')
+      : 'No student has been verified in this session yet.';
+  }
+
+  const slotMatch = l.match(/slot\s*#?\s*(\d+)/);
+  if (slotMatch) {
+    const slotNum = parseInt(slotMatch[1], 10);
+    const s = dbRows.find(r => r.slot === slotNum);
+    return s ? formatStudent(s) : `No student is enrolled in slot ${slotNum}.`;
+  }
+
+  const bySid = dbRows.find(s => s.sid && l.includes(s.sid.toLowerCase()));
+  const byName = dbRows.find(s => s.name && (l.includes(s.name.toLowerCase()) || l.includes(s.name.split(' ')[0].toLowerCase())));
+  const s = bySid || byName;
+  if (s) return formatStudent(s);
+
+  return null;
+}
+
+const SYSTEM = () => `You are Bio Vault AI for an ESP32 biometric attendance system backed by Supabase.
+Answer ONLY using the live Supabase records below. If a student or detail is not in the data, say you don't know. Keep answers brief.
+Supabase student_fingerprints (${dbRows.length} rows):
+${dbRows.map(s => `- Slot ${s.slot} | Name: ${s.name} | ID: ${s.sid} | Email: ${s.email} | Verified today: ${verifiedToday.get(s.slot) || 'No'}`).join('\n')}`;
+
+const history = [];
+async function askAI(q) {
+  history.push({ role: 'user', content: q });
+  const headers = { 'Content-Type': 'application/json' };
+  if (AI.apiKey) headers.Authorization = 'Bearer ' + AI.apiKey;
+  const r = await fetch(AI.endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ model: AI.model, messages: [{ role: 'system', content: SYSTEM() }, ...history.slice(-8)] })
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const a = j.choices?.[0]?.message?.content?.trim();
+  if (!a) throw new Error('Empty reply');
+  history.push({ role: 'assistant', content: a });
+  return a;
+}
+
+async function ask(q) {
+  q = q.trim();
+  if (!q) return;
+  say(q, 'me');
+  $('q').value = '';
+  await refreshRecords();
+  const local = localAnswer(q);
+  if (local) { say(local, 'bot'); return; }
+  if (!AI.enabled) { say('Try asking "How many students are enrolled?", "List all students", or "Check slot 0".', 'bot'); return; }
+  const wait = say('Thinking…', 'bot');
+  try {
+    wait.textContent = await askAI(q);
+  } catch (e) {
+    history.pop();
+    wait.textContent = 'AI is unreachable right now (' + e.message + '). Try asking by student name, ID, or slot number.';
+  }
+}
+
+$('send').onclick = () => ask($('q').value);
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') ask($('q').value); });
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => ask(c.dataset.q));
+$('minBtn').onclick = () => $('chat').classList.toggle('min');
+
+window.addEventListener('load', () => {
+  initMqtt();
+  refreshRecords();
+});
+</script>
 </body>
-
 </html>
