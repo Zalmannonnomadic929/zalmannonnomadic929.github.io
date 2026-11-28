@@ -28,8 +28,8 @@ This project is an IoT biometric attendance system built with an ESP32, a 300-sl
 
 ```text
 biometric-system.github.io/
-├── index.html          # Main entry point
-├── css/                # Stylesheets
-├── js/                 # Application & biometric logic
-├── assets/             # Icons, sample data, or media
-└── README.md           # Project documentation
+├── index.html          
+├── css/                
+├── js/                 
+├── assets/             
+└── README.md           
